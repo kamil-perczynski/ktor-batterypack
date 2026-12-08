@@ -1,9 +1,0 @@
-{
-  "groups" : [ ],
-  "properties" : [ {
-    "description" : null,
-    "name" : "host",
-    "sourceType" : "com.example.FlatProps",
-    "type" : "java.lang.String"
-  } ]
-}

@@ -1,22 +1,17 @@
 package io.github.ktor_batterypack.gradle.ksp
 
-import tools.jackson.databind.json.JsonMapper
 import tools.jackson.dataformat.yaml.YAMLMapper
 
 object MetadataWriter {
 
-    private val jsonMapper: JsonMapper = JsonMapper.builder().build()
     private val yamlMapper: YAMLMapper = YAMLMapper.builder().build()
 
-    fun writeJson(metadata: SpringConfigMetadata): String =
-        jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(metadata)
-
-    fun writeYaml(metadata: SpringConfigMetadata): String {
+    fun writeYaml(metadata: ConfigMetadata): String {
         val schema = buildJsonSchema(metadata)
         return yamlMapper.writerWithDefaultPrettyPrinter().writeValueAsString(schema)
     }
 
-    private fun buildJsonSchema(metadata: SpringConfigMetadata): Map<String, Any> {
+    private fun buildJsonSchema(metadata: ConfigMetadata): Map<String, Any> {
         val root = linkedMapOf<String, Any>(
             "\$schema" to "https://json-schema.org/draft/2020-12/schema",
             "type" to "object",
@@ -82,21 +77,32 @@ object MetadataWriter {
 
     private fun schemaLeaf(prop: ConfigProperty): Map<String, Any> {
         val result = linkedMapOf<String, Any>()
-        val schemaType = mapTypeToJsonSchemaType(prop.type)
-        result["type"] = schemaType
+
+        if (prop.enumValues != null) {
+            result["type"] = "string"
+            result["enum"] = prop.enumValues
+        } else {
+            result.putAll(typeSchema(prop.type))
+        }
 
         if (prop.description != null) {
             result["description"] = prop.description
         }
 
-        if (prop.type.startsWith("java.util.")) {
-            val itemType = extractGenericArg(prop.type)
-            if (itemType != null) {
-                result["items"] = mapOf("type" to mapTypeToJsonSchemaType(itemType))
-            }
-        }
-
         return result
+    }
+
+    private fun typeSchema(javaType: String): Map<String, Any> {
+        val schema = linkedMapOf<String, Any>("type" to mapTypeToJsonSchemaType(javaType))
+        val args = extractGenericArgs(javaType)
+        when {
+            javaType.startsWith("java.util.List") || javaType.startsWith("java.util.Set") ->
+                args.firstOrNull()?.let { schema["items"] = typeSchema(it) }
+
+            javaType.startsWith("java.util.Map") ->
+                args.getOrNull(1)?.let { schema["additionalProperties"] = typeSchema(it) }
+        }
+        return schema
     }
 
     private fun mapTypeToJsonSchemaType(javaType: String): String = when {
@@ -106,16 +112,33 @@ object MetadataWriter {
         javaType == "java.lang.Boolean" -> "boolean"
         javaType == "java.lang.Double" -> "number"
         javaType == "java.lang.Float" -> "number"
+        javaType == "java.time.Duration" -> "string"
+        javaType == "kotlin.time.Duration" -> "string"
         javaType.startsWith("java.util.List") -> "array"
         javaType.startsWith("java.util.Set") -> "array"
         javaType.startsWith("java.util.Map") -> "object"
         else -> "object"
     }
 
-    private fun extractGenericArg(javaType: String): String? {
+    private fun extractGenericArgs(javaType: String): List<String> {
         val start = javaType.indexOf('<')
         val end = javaType.lastIndexOf('>')
-        if (start == -1 || end == -1) return null
-        return javaType.substring(start + 1, end).trim()
+        if (start == -1 || end == -1) return emptyList()
+
+        val args = mutableListOf<String>()
+        var depth = 0
+        var argStart = start + 1
+        for (i in argStart until end) {
+            when (javaType[i]) {
+                '<' -> depth++
+                '>' -> depth--
+                ',' -> if (depth == 0) {
+                    args.add(javaType.substring(argStart, i).trim())
+                    argStart = i + 1
+                }
+            }
+        }
+        args.add(javaType.substring(argStart, end).trim())
+        return args
     }
 }

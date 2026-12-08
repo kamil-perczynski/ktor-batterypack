@@ -6,19 +6,10 @@ import com.tschuchort.compiletesting.configureKsp
 import org.assertj.core.api.Assertions.assertThat
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.junit.jupiter.api.Test
-import tools.jackson.databind.json.JsonMapper
 import tools.jackson.dataformat.yaml.YAMLMapper
 
 @OptIn(ExperimentalCompilerApi::class)
 class ConfigurationMetadataProcessorIT {
-
-    private val mapper = JsonMapper.builder().build()
-
-    private fun loadFixture(name: String): tools.jackson.databind.JsonNode {
-        val stream = javaClass.classLoader.getResourceAsStream("fixtures/$name")
-            ?: throw IllegalArgumentException("Fixture not found: $name")
-        return mapper.readTree(stream)
-    }
 
     @Test
     fun `should generate metadata for data class with primitive properties`() {
@@ -52,14 +43,6 @@ class ConfigurationMetadataProcessorIT {
 
         val result = compilation.compile()
         assertThat(result.exitCode).isEqualTo(KotlinCompilation.ExitCode.OK)
-
-        val metadataFile =
-            compilation.workingDir.resolve("ksp/sources/resources/META-INF/spring-configuration-metadata.json")
-        assertThat(metadataFile).exists()
-
-        val expected = loadFixture("it_primitive_properties.json")
-        val actual = mapper.readTree(metadataFile)
-        assertThat(actual).isEqualTo(expected)
 
         val yamlFile =
             compilation.workingDir.resolve("ksp/sources/resources/META-INF/config-schema.yaml")
@@ -102,19 +85,90 @@ class ConfigurationMetadataProcessorIT {
         val result = compilation.compile()
         assertThat(result.exitCode).isEqualTo(KotlinCompilation.ExitCode.OK)
 
-        val metadataFile =
-            compilation.workingDir.resolve("ksp/sources/resources/META-INF/spring-configuration-metadata.json")
-        assertThat(metadataFile).exists()
-
-        val expected = loadFixture("it_nested_classes.json")
-        val actual = mapper.readTree(metadataFile)
-        assertThat(actual).isEqualTo(expected)
-
         val yamlFile =
             compilation.workingDir.resolve("ksp/sources/resources/META-INF/config-schema.yaml")
         assertThat(yamlFile).exists()
         val yamlMapper = YAMLMapper.builder().build()
         val expectedYaml = yamlMapper.readTree(javaClass.classLoader.getResourceAsStream("fixtures/it_nested_classes.yaml"))
+        val actualYaml = yamlMapper.readTree(yamlFile)
+        assertThat(actualYaml).isEqualTo(expectedYaml)
+    }
+
+    @Test
+    fun `should generate string schema for enums and durations`() {
+        val compilation = KotlinCompilation().apply {
+            sources = listOf(
+                SourceFile.kotlin(
+                    "TimingProps.kt", """
+                        package test
+
+                        import com.fasterxml.jackson.annotation.JsonPropertyDescription
+
+                        enum class Mode { FAST, SAFE }
+
+                        data class TimingProps(
+                            @param:JsonPropertyDescription("How requests are processed")
+                            val mode: Mode = Mode.SAFE,
+                            val level: java.time.DayOfWeek? = null,
+                            val timeout: kotlin.time.Duration = kotlin.time.Duration.ZERO,
+                            val keepAlive: java.time.Duration = java.time.Duration.ZERO
+                        )
+                    """.trimIndent()
+                )
+            )
+            configureKsp {
+                symbolProcessorProviders += ConfigurationMetadataProcessorProvider()
+                processorOptions["configMetadataClass"] = "test.TimingProps"
+            }
+            inheritClassPath = true
+        }
+
+        val result = compilation.compile()
+        assertThat(result.exitCode).isEqualTo(KotlinCompilation.ExitCode.OK)
+
+        val yamlFile =
+            compilation.workingDir.resolve("ksp/sources/resources/META-INF/config-schema.yaml")
+        assertThat(yamlFile).exists()
+        val yamlMapper = YAMLMapper.builder().build()
+        val expectedYaml = yamlMapper.readTree(javaClass.classLoader.getResourceAsStream("fixtures/it_enums_and_durations.yaml"))
+        val actualYaml = yamlMapper.readTree(yamlFile)
+        assertThat(actualYaml).isEqualTo(expectedYaml)
+    }
+
+    @Test
+    fun `should generate additionalProperties for maps`() {
+        val compilation = KotlinCompilation().apply {
+            sources = listOf(
+                SourceFile.kotlin(
+                    "MapProps.kt", """
+                        package test
+
+                        import com.fasterxml.jackson.annotation.JsonPropertyDescription
+
+                        data class MapProps(
+                            @param:JsonPropertyDescription("Labels keyed by name")
+                            val labels: Map<String, String> = emptyMap(),
+                            val groups: Map<String, List<String>> = emptyMap(),
+                            val hosts: List<String> = emptyList()
+                        )
+                    """.trimIndent()
+                )
+            )
+            configureKsp {
+                symbolProcessorProviders += ConfigurationMetadataProcessorProvider()
+                processorOptions["configMetadataClass"] = "test.MapProps"
+            }
+            inheritClassPath = true
+        }
+
+        val result = compilation.compile()
+        assertThat(result.exitCode).isEqualTo(KotlinCompilation.ExitCode.OK)
+
+        val yamlFile =
+            compilation.workingDir.resolve("ksp/sources/resources/META-INF/config-schema.yaml")
+        assertThat(yamlFile).exists()
+        val yamlMapper = YAMLMapper.builder().build()
+        val expectedYaml = yamlMapper.readTree(javaClass.classLoader.getResourceAsStream("fixtures/it_maps.yaml"))
         val actualYaml = yamlMapper.readTree(yamlFile)
         assertThat(actualYaml).isEqualTo(expectedYaml)
     }

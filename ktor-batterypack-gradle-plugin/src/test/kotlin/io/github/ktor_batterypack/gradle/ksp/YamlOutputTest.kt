@@ -12,7 +12,7 @@ class YamlOutputTest {
     fun `flat properties`() {
         val expected = TestFixtures.loadFixtureText("fixtures/flat_properties.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("host", "java.lang.String", "com.example.ServerProps"),
                     ConfigProperty("port", "java.lang.Integer", "com.example.ServerProps"),
@@ -26,7 +26,7 @@ class YamlOutputTest {
     @Test
     fun `empty input`() {
         val expected = TestFixtures.loadFixtureText("fixtures/empty.yaml")
-        val yaml = MetadataWriter.writeYaml(SpringConfigMetadata())
+        val yaml = MetadataWriter.writeYaml(ConfigMetadata())
         assertThat(yamlMapper.readTree(yaml))
             .isEqualTo(yamlMapper.readTree(expected))
     }
@@ -35,7 +35,7 @@ class YamlOutputTest {
     fun `single-level nesting`() {
         val expected = TestFixtures.loadFixtureText("fixtures/single_nesting.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("server.host", "java.lang.String", "com.example.ServerProps"),
                     ConfigProperty("server.port", "java.lang.Integer", "com.example.ServerProps"),
@@ -54,7 +54,7 @@ class YamlOutputTest {
     fun `three-level deep nesting`() {
         val expected = TestFixtures.loadFixtureText("fixtures/deep_nesting.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty(
                         "redis.fetcher.consumerPrefix",
@@ -86,7 +86,7 @@ class YamlOutputTest {
     fun `group without leaf properties`() {
         val expected = TestFixtures.loadFixtureText("fixtures/group_no_leaf.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("name", "java.lang.String", "com.example.RootProps"),
                 ),
@@ -103,7 +103,7 @@ class YamlOutputTest {
     fun `mixed flat and nested`() {
         val expected = TestFixtures.loadFixtureText("fixtures/mixed_flat_nested.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("server.host", "java.lang.String", "com.example.ServerProps"),
                     ConfigProperty("server.port", "java.lang.Integer", "com.example.ServerProps"),
@@ -123,7 +123,7 @@ class YamlOutputTest {
     fun `multiple nested siblings`() {
         val expected = TestFixtures.loadFixtureText("fixtures/multiple_siblings.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("server.host", "java.lang.String", "com.example.ServerProps"),
                     ConfigProperty("database.url", "java.lang.String", "com.example.DatabaseProps"),
@@ -147,9 +147,56 @@ class YamlOutputTest {
     fun `no groups section when no nested data classes`() {
         val expected = TestFixtures.loadFixtureText("fixtures/no_groups.yaml")
         val yaml = MetadataWriter.writeYaml(
-            SpringConfigMetadata(
+            ConfigMetadata(
                 properties = listOf(
                     ConfigProperty("host", "java.lang.String", "com.example.FlatProps"),
+                )
+            )
+        )
+        assertThat(yamlMapper.readTree(yaml))
+            .isEqualTo(yamlMapper.readTree(expected))
+    }
+
+    @Test
+    fun `enums and durations as strings`() {
+        val expected = TestFixtures.loadFixtureText("fixtures/enums_and_durations.yaml")
+        val yaml = MetadataWriter.writeYaml(
+            ConfigMetadata(
+                properties = listOf(
+                    ConfigProperty(
+                        "mode",
+                        "com.example.Mode",
+                        "com.example.TimingProps",
+                        enumValues = listOf("FAST", "SAFE")
+                    ),
+                    ConfigProperty("timeout", "kotlin.time.Duration", "com.example.TimingProps"),
+                    ConfigProperty("keepAlive", "java.time.Duration", "com.example.TimingProps"),
+                    ConfigProperty("timeouts", "java.util.List<java.time.Duration>", "com.example.TimingProps"),
+                )
+            )
+        )
+        assertThat(yamlMapper.readTree(yaml))
+            .isEqualTo(yamlMapper.readTree(expected))
+    }
+
+    @Test
+    fun `maps as objects with typed values`() {
+        val expected = TestFixtures.loadFixtureText("fixtures/maps.yaml")
+        val yaml = MetadataWriter.writeYaml(
+            ConfigMetadata(
+                properties = listOf(
+                    ConfigProperty("labels", "java.util.Map<java.lang.String, java.lang.String>", "com.example.MapProps"),
+                    ConfigProperty(
+                        "groups",
+                        "java.util.Map<java.lang.String, java.util.List<java.lang.String>>",
+                        "com.example.MapProps"
+                    ),
+                    ConfigProperty(
+                        "nested",
+                        "java.util.Map<java.lang.String, java.util.Map<java.lang.String, java.lang.Integer>>",
+                        "com.example.MapProps"
+                    ),
+                    ConfigProperty("tags", "java.util.Set<java.lang.String>", "com.example.MapProps"),
                 )
             )
         )
