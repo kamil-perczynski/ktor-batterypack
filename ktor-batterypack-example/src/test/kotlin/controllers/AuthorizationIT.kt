@@ -11,9 +11,13 @@ import io.github.kperczynski.infra.oidc.OidcProps
 import io.ktor.client.request.cookie
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.server.auth.oidc.OpenIdTestKeys
 import io.ktor.utils.io.ExperimentalKtorApi
 import kotlinx.coroutines.test.runTest
@@ -122,8 +126,10 @@ class AuthorizationIT : KtorBatteriesIT() {
         val readResponse = httpClient.get("/api/plants") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(EDITORS))
         }
-        val topupResponse = httpClient.get("/api/wallets/topup?amount=10.00&walletId=1") {
+        val topupResponse = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(EDITORS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":1,"amount":10.00}""")
         }
 
         assertThat(readResponse.status).isEqualTo(HttpStatusCode.OK)

@@ -1,7 +1,6 @@
 package io.github.kperczynski.infra.oidc
 
 data class OidcProps(
-    val enabled: Boolean = false,
     val issuer: String,
     val audience: List<String> = emptyList(),
     val clientId: String,
@@ -13,6 +12,7 @@ data class OidcProps(
     val stateEncryptionKey: String? = null,
     val accessTokenCookieName: String = "access_token",
     val refreshTokenCookieName: String = "refresh_token",
+    val refreshTokenMaxAgeSeconds: Long = 2592000L,
 
     val privilegedGroupName: String = "admins",
 )

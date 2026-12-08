@@ -1,16 +1,17 @@
 package io.github.kperczynski.infra.oidc
 
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.ApplicationRequest
 import org.koin.core.annotation.Singleton
 
 @Singleton
 class OidcAuthCookies(private val props: OidcProps) {
 
-    fun write(call: ApplicationCall, accessToken: String, refreshToken: String?, maxAgeSeconds: Long) {
-        append(call, props.accessTokenCookieName, accessToken, maxAgeSeconds)
+    fun write(call: ApplicationCall, accessToken: String, accessTokenMaxAgeSeconds: Long, refreshToken: String?) {
+        append(call, props.accessTokenCookieName, accessToken, accessTokenMaxAgeSeconds)
         if (!refreshToken.isNullOrBlank()) {
-            append(call, props.refreshTokenCookieName, refreshToken, maxAgeSeconds)
+            append(call, props.refreshTokenCookieName, refreshToken, props.refreshTokenMaxAgeSeconds)
         }
     }
 
@@ -28,7 +29,7 @@ class OidcAuthCookies(private val props: OidcProps) {
             name,
             value,
             maxAge = maxAgeSeconds,
-            secure = call.request.local.scheme == "https",
+            secure = call.request.origin.scheme == "https",
             httpOnly = true,
             path = "/",
             extensions = mapOf("SameSite" to "Lax")

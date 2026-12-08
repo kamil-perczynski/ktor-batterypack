@@ -3,6 +3,7 @@ package io.github.kperczynski.controllers
 import io.github.kperczynski.domain.wallet.WalletService
 import io.github.kperczynski.infra.oidc.OidcAuthScheme
 import io.github.ktor_batterypack.authz.PermissionChecker
+import io.github.ktor_batterypack.core.ktor.JsonBinder
 import io.github.ktor_batterypack.core.ktor.KtorController
 import io.ktor.http.*
 import io.ktor.server.auth.authenticateWith
@@ -11,10 +12,13 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.utils.io.ExperimentalKtorApi
 import org.koin.core.annotation.Singleton
+import pl.kperczynski.florin.rest.dto.WalletTopupRequestDto
+import java.math.RoundingMode
 
 @Singleton
 class WalletController(
     private val walletService: WalletService,
+    private val jsonBinder: JsonBinder,
     private val authScheme: OidcAuthScheme,
     private val permissionChecker: PermissionChecker,
 ) : KtorController {
@@ -31,17 +35,18 @@ class WalletController(
                 call.respond(HttpStatusCode.OK, wallet)
             }
 
-            get("/api/wallets/topup") {
+            post("/api/wallets/topup") {
                 permissionChecker.checkPermission(call.principal, WALLET_TOPUP)
-                val walletId = call.request.queryParameters["walletId"]
-                    ?.let { it.toUIntOrNull() ?: throw IllegalArgumentException("Invalid walletId") }
-                val userId = call.request.queryParameters["userId"]
-                    ?.let { it.toUIntOrNull() ?: throw IllegalArgumentException("Invalid userId") }
-                val amount = call.request.queryParameters["amount"]
-                    ?.toBigDecimalOrNull()
-                    ?: throw IllegalArgumentException("Invalid amount")
+                val topup = jsonBinder.bindBody<WalletTopupRequestDto>(
+                    call = call,
+                    validatorFn = WalletApiValidator::validateWalletTopupRequestDto
+                )
 
-                val wallet = walletService.requestTopup(amount, walletId, userId)
+                val wallet = walletService.requestTopup(
+                    amount = topup.amount.setScale(2, RoundingMode.HALF_UP),
+                    walletId = topup.walletId?.toUInt(),
+                    userId = topup.userId?.toUInt()
+                )
                 call.respond(HttpStatusCode.Accepted, wallet)
             }
         }

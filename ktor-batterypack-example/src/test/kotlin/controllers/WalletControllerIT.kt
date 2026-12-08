@@ -36,8 +36,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         messageCollector.expectResult(count = 2)
 
         // when requesting topup by walletId
-        val response = httpClient.get("/api/wallets/topup?amount=50.00&walletId=${wallet.id}") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":${wallet.id},"amount":50.00}""")
         }
 
         // then HTTP 202 is returned with the wallet before topup
@@ -78,8 +80,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         messageCollector.expectResult(count = 2)
 
         // when requesting topup by userId only
-        val response = httpClient.get("/api/wallets/topup?amount=25.00&userId=${user.id}") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"userId":${user.id},"amount":25.00}""")
         }
 
         // then HTTP 202 is returned with a newly created wallet having zero balance
@@ -121,8 +125,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         messageCollector.expectResult(count = 2)
 
         // when requesting topup by userId only
-        val response = httpClient.get("/api/wallets/topup?amount=75.50&userId=${user.id}") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"userId":${user.id},"amount":75.50}""")
         }
 
         // then HTTP 202 is returned with a newly created wallet having zero balance
@@ -166,8 +172,10 @@ class WalletControllerIT : KtorBatteriesIT() {
 
         // when requesting topup with walletId and userId
         val response =
-            httpClient.get("/api/wallets/topup?amount=30.00&walletId=$nonExistentWalletId&userId=${user.id}") {
+            httpClient.post("/api/wallets/topup") {
                 cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+                contentType(ContentType.Application.Json)
+                setBody("""{"walletId":$nonExistentWalletId,"userId":${user.id},"amount":30.00}""")
             }
 
         // then HTTP 202 is returned with a newly created wallet having zero balance
@@ -207,8 +215,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         // given a request with only amount
 
         // when requesting topup without walletId or userId
-        val response = httpClient.get("/api/wallets/topup?amount=10.00") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"amount":10.00}""")
         }
 
         // then HTTP 422 is returned
@@ -220,8 +230,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         // given a request with non-existent walletId and no userId
 
         // when requesting topup with a missing walletId only
-        val response = httpClient.get("/api/wallets/topup?amount=10.00&walletId=99999") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":99999,"amount":10.00}""")
         }
 
         // then HTTP 422 is returned
@@ -233,8 +245,10 @@ class WalletControllerIT : KtorBatteriesIT() {
         // given a request with invalid walletId format
 
         // when requesting topup with walletId=abc
-        val response = httpClient.get("/api/wallets/topup?amount=10.00&walletId=abc") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":"abc","amount":10.00}""")
         }
 
         // then HTTP 400 is returned
@@ -246,11 +260,41 @@ class WalletControllerIT : KtorBatteriesIT() {
         // given a request with invalid amount format
 
         // when requesting topup with amount=xyz
-        val response = httpClient.get("/api/wallets/topup?amount=xyz&walletId=1") {
+        val response = httpClient.post("/api/wallets/topup") {
             cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":1,"amount":"xyz"}""")
         }
 
         // then HTTP 400 is returned
+        assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
+    }
+
+    @Test
+    fun `should return 400 for non-positive amount`() = runTest {
+        // given a request with a zero amount
+
+        // when requesting topup with amount=0
+        val response = httpClient.post("/api/wallets/topup") {
+            cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+            contentType(ContentType.Application.Json)
+            setBody("""{"walletId":1,"amount":0}""")
+        }
+
+        // then HTTP 400 is returned
+        assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
+    }
+
+    @Test
+    fun `should reject topup via GET`() = runTest {
+        // given a signed-in admin following a link
+
+        // when requesting topup with GET and query parameters
+        val response = httpClient.get("/api/wallets/topup?amount=10.00&walletId=1") {
+            cookie(ACCESS_TOKEN_COOKIE, accessToken(ADMINS))
+        }
+
+        // then it is routed to the wallet lookup and rejected as an invalid wallet ID
         assertThat(response.status).isEqualTo(HttpStatusCode.BadRequest)
     }
 

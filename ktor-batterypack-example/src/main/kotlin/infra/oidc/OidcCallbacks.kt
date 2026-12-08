@@ -14,7 +14,7 @@ import kotlin.time.toJavaInstant
 @Singleton
 class OidcCallbacks(private val authCookies: OidcAuthCookies) {
     suspend fun onAuthenticated(call: RoutingCall, oidcId: OidcToken.Id) {
-        authCookies.write(call, oidcId.accessToken, oidcId.refreshToken, toMaxAge(oidcId.claims))
+        authCookies.write(call, oidcId.accessToken, toMaxAge(oidcId.claims), oidcId.refreshToken)
         call.respondRedirect("/")
     }
 }
