@@ -20,11 +20,12 @@ database:
 
 florin:
   baseUrl: "https://florin-be.k8s.kperczynski.click"
-  timeoutMs: 30000
+  readTimeoutMs: 30000
 
 redis:
-  fetcher:
-    consumerGroup: ktor-example
+  streams:
+    fetcher:
+      consumerGroup: ktor-example
 
 oidc:
   enabled: true

@@ -48,8 +48,11 @@ services:
       - "18080:8080"
     environment:
       APP_PROFILES: docker
+      COGNITO_CLIENT_SECRET: ${COGNITO_CLIENT_SECRET:-}
+      OIDC_STATE_ENCRYPTION_KEY: ${OIDC_STATE_ENCRYPTION_KEY:-}
     depends_on:
       - postgres
+      - redis
 
 volumes:
   postgres_data:
