@@ -1,6 +1,6 @@
 # ktor-batterypack
 
-A **Ktor** backend application built with **Kotlin**, **Koin**, **Exposed**, and **PostgreSQL**. It ships with a modular `ktor-batterypack-*` monorepo of shared libraries that handle cross-cutting concerns—config, health, metrics, database transactions, Redis, and testcontainers helpers—so the root app stays focused on domain logic.
+A **Ktor** backend application built with **Kotlin**, **Koin**, **Exposed**, and **PostgreSQL**. It ships with a modular `ktor-batterypack-*` monorepo of shared libraries that handle cross-cutting concerns—config, health, metrics, database transactions, Redis, and testcontainers helpers—so the example app in `ktor-batterypack-example` stays focused on domain logic.
 
 ## What it does
 
@@ -16,7 +16,7 @@ Every write operation publishes domain events (through Redis-backed event publis
 
 ## Architecture
 
-**Ports & Adapters (Hexagonal)** in the root app:
+**Ports & Adapters (Hexagonal)** in the example app:
 
 ```
 controllers/   → HTTP routes (driving adapters), @Singleton implementing KtorController
@@ -29,7 +29,7 @@ libs/          → Minimal local helpers; most shared code lives in ktor-battery
 
 ## Monorepo
 
-Root `ktor-batterypack` embeds reusable `ktor-batterypack-*` libraries:
+The repository contains reusable `ktor-batterypack-*` libraries:
 
 | Library | Purpose |
 |---------|---------|
@@ -61,13 +61,15 @@ Root `ktor-batterypack` embeds reusable `ktor-batterypack-*` libraries:
 
 ```bash
 # 1. Start PostgreSQL and Redis
-docker-compose up -d
+docker-compose up -d postgres redis
 
-# 2. Run the dev server
-./gradlew run
+# 2. Run the example application
+./gradlew :ktor-batterypack-example:run
 ```
 
 Server starts at `http://localhost:8080`.
+
+OIDC login needs `COGNITO_CLIENT_SECRET` and a 32-character `OIDC_STATE_ENCRYPTION_KEY`. Put them in a `.env` file in the repository root (gitignored); both `run` and `docker-compose` read it.
 
 Default database connection: `jdbc:postgresql://localhost:5432/ktordb` (user: `ktor` / `ktorpassword`).
 
@@ -125,7 +127,7 @@ No manual DI binding is required if the implementation is under `io.github.kperc
 |------|---------|
 | `KtorFrameApplicationServer.kt` | Ktor app wiring (`configureKtorServer`) |
 | `infra/KtorFrameApp.kt` | Root Koin application + module scan |
-| `infra/KtorFrameProps.kt` | Aggregated application config (`ConfigMap`) |
+| `infra/ConfigMap.kt` | Aggregated application config (`ConfigMap`) |
 | `main.kt` | Entry point (`EngineMain`) |
 
 ## CI / Deploy

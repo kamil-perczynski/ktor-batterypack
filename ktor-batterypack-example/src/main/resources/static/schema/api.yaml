@@ -6,147 +6,6 @@ info:
 servers:
   - url: http://localhost:8080
 paths:
-  /api/current-weather:
-    get:
-      description: Fetch current weather for user location
-      operationId: FetchCurrentWeather
-      tags:
-        - weather
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CurrentWeatherResponse'
-        '404':
-          description: Temp identity not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-  /api/current-plan:
-    get:
-      description: Fetch current purchased plan
-      operationId: FetchCurrentPlan
-      tags:
-        - purchases
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PurchasedPlan'
-        '404':
-          description: No current plan found
-  /api/products:
-    get:
-      description: List all available plans
-      operationId: ListProducts
-      parameters:
-        - name: params
-          in: query
-          required: true
-          style: deepObject
-          schema:
-            type: object
-            properties:
-              productCode:
-                type: string
-                description: Filter by product code
-                example: "BATTERYPACK_PREMIUM_2024"
-
-      tags:
-        - purchases
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ProductListing'
-  /api/account:
-    delete:
-      tags:
-        - account
-      summary: Delete user account
-      operationId: DeleteAccount
-      description: Delete the authenticated user's account and all associated data.
-      responses:
-        '200':
-          description: Account successfully deleted.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-  /api/account/auth-methods/{authMethod}:
-    delete:
-      tags:
-        - account
-      summary: Disable authentication method
-      operationId: DisableAuthMethod
-      description: Disable a specific authentication method for the user.
-      parameters:
-        - name: authMethod
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/AuthMethod'
-      responses:
-        '200':
-          description: Authentication method successfully disabled.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-  /api/account/auth-methods/challenge:
-    get:
-      tags:
-        - account
-      summary: Enable authentication method
-      operationId: ChallengeAuthMethod
-      description: Enable a specific authentication method for the user.
-      parameters:
-        - name: method
-          in: query
-          required: true
-          schema:
-            $ref: '#/components/schemas/AuthMethod'
-      responses:
-        '302':
-          description: Redirects to the appropriate URL to enable the authentication method.
-          headers:
-            Location:
-              schema:
-                type: string
-                description: URL to redirect to enable the authentication method.
-  /api/account/auth-methods:
-    get:
-      description: List available authentication methods.
-      operationId: ListAuthMethods
-      tags:
-        - account
-      responses:
-        '200':
-          description: Returns list of available authentication methods.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ListAuthMethodsResponse'
-  /userinfo:
-    get:
-      description: Fetch OIDC userinfo from the identity provider.
-      operationId: FetchOidcUserinfo
-      tags:
-        - oidc
-      responses:
-        '200':
-          description: Returns OIDC userinfo.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Userinfo'
   /auth/user-info:
     get:
       description: Fetch authenticated user's info and token status.
@@ -205,100 +64,6 @@ paths:
               schema:
                 type: string
                 description: URL to redirect after sign-out.
-  /api/account/personal-data-export:
-    get:
-      description: Export user's personal data in JSON format.
-      operationId: ExportPersonalData
-      tags:
-        - account
-      responses:
-        '200':
-          description: Successful response with personal data export.
-          headers:
-            Content-Disposition:
-              schema:
-                type: string
-                description: Indicates that the response is a file attachment.
-                example: attachment; filename="personal_data.json"
-          content:
-            application/json:
-              schema:
-                type: object
-                description: User's personal data in JSON format.
-                additionalProperties: true
-        '422':
-          description: Unprocessable Entity - unable to process the request.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-  /api/account/update-account-settings-init:
-    put:
-      description: Initiate update of user attributes such as email and preferred username.
-      operationId: UpdateAccountSettingsInit
-      tags:
-        - account
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                email:
-                  type: string
-                  description: New email for the user.
-                  example: "John Doe"
-                preferredUsername:
-                  type: string
-                  description: New preferred username for the user.
-                  example: "john.doe"
-      responses:
-        '200':
-          description: User attributes successfully updated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-        '422':
-          description: Unprocessable Entity - invalid input data.
-          content:
-            # problem details
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
-  /api/account/update-account-settings-confirm:
-    post:
-      description: Confirm update of user attributes using the confirmation code sent to the user's email.
-      operationId: UpdateAccountSettingsConfirm
-      tags:
-        - account
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - code
-              properties:
-                code:
-                  type: string
-                  description: Confirmation code sent to the user's email.
-                  example: "123456"
-      responses:
-        '200':
-          description: User attributes update confirmation successful.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-        '422':
-          description: Unprocessable Entity - invalid input data.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ProblemDetails'
   /auth/classic-auth:
     post:
       description: Authenticate user with email and password using Cognito.
@@ -496,196 +261,6 @@ paths:
                 example: "<html><body>Redirecting...</body></html>"
         '500':
           description: Internal server error
-  /api/init-payment:
-    get:
-      description: Initialize payment for the current plan.
-      operationId: InitPayment
-      parameters:
-        - name: offerCode
-          in: query
-          required: true
-          schema:
-            type: string
-            description: Code of the plan offer to initialize payment for.
-            example: "BATTERYPACK_PRO_YEAR"
-      tags:
-        - payments
-      responses:
-        '301':
-          description: Redirects to payment provider for payment initialization.
-          headers:
-            Location:
-              schema:
-                type: string
-                description: URL to redirect for payment initialization.
-  /api/payment-callback/{offerCode}:
-    get:
-      description: Handle payment provider callback and finalize the purchase.
-      parameters:
-        - name: offerCode
-          in: path
-          required: true
-          schema:
-            type: string
-            description: Code of the plan offer purchased.
-            example: "BATTERYPACK_PRO_YEAR"
-      operationId: PaymentCallback
-      tags:
-        - payments
-      responses:
-        '200':
-          description: Payment processing failed.
-          content:
-            text/html:
-              schema:
-                description: "HTML content indicating payment success"
-                type: string
-  /api/internal/stripe-webhook:
-    post:
-      description: Handle Stripe webhook events for payment processing.
-      operationId: StripeWebhook
-      tags:
-        - payments
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              description: "Raw Stripe event data"
-              type: string
-      responses:
-        '200':
-          description: Webhook event processed successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-  /api/account/payments:
-    get:
-      operationId: ListPayments
-      description: List all payments made by the user.
-      tags:
-        - payments
-      responses:
-        '200':
-          description: Successful response with payment listing.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PaymentListing'
-  /api/account/purchases/{purchaseId}/receipt:
-    get:
-      operationId: GetPurchaseReceipt
-      description: Get receipt for a specific purchase.
-      tags:
-        - purchases
-      parameters:
-        - name: purchaseId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            description: Unique identifier of the payment.
-      responses:
-        '200':
-          description: Successful response with receipt download link.
-          headers:
-            Location:
-              schema:
-                type: string
-                description: URL to download the receipt.
-  /api/admin/sales-report:
-    get:
-      operationId: AdminGenerateSalesReport
-      description: Generate sales report for admin purposes.
-      tags:
-        - admin
-      parameters:
-        - name: params
-          in: query
-          required: false
-          style: deepObject
-          schema:
-            type: object
-            properties:
-              bookingMonth:
-                type: string
-                description: Filter sales from this date
-                example: "2024-11"
-      responses:
-        '200':
-          description: Successful response with sales report.
-          content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-              schema:
-                type: string
-                format: binary
-  /api/admin/payments/facets:
-    get:
-      operationId: AdminListPaymentFacets
-      description: List payment facets for admin purposes.
-      tags:
-        - admin
-      responses:
-        '200':
-          description: Successful response with payment facets.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminPaymentFacets'
-  /api/admin/payments:
-    get:
-      operationId: AdminListPurchases
-      description: List all purchases for admin purposes.
-      tags:
-        - admin
-      parameters:
-        - name: params
-          in: query
-          required: false
-          style: deepObject
-          schema:
-            type: object
-            properties:
-              search:
-                type: string
-                description: Search term for filtering purchases
-              dateFrom:
-                type: string
-                format: date-time
-                description: Filter purchases from this date
-              dateTo:
-                type: string
-                format: date-time
-                description: Filter purchases up to this date
-              receiptNumber:
-                type: string
-                description: Filter by receipt number
-              processed:
-                type: boolean
-                description: Filter by processed status
-              userId:
-                type: string
-                description: Filter by user ID
-              externalId:
-                type: string
-                description: Filter by external payment ID
-              limit:
-                type: number
-                format: int64
-                description: Maximum number of purchases to return
-              offset:
-                type: number
-                format: int64
-                description: Offset for pagination
-      responses:
-        '200':
-          description: Successful response with purchase listing.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AdminPaymentListing'
   /api/plant-identification:
     post:
       description: Identify a plant from an image and provide care instructions
@@ -728,6 +303,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
   /api/plant-images/{imageId}/{filename}:
     get:
+      summary: Not implemented in the example application (answers 404)
       description: Get presigned URL for a plant identification image
       operationId: FetchPlantImage
       tags:
@@ -760,50 +336,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
-  /api/consents:
-    post:
-      description: Accept user consent
-      operationId: AcceptUserConsent
-      tags:
-        - consents
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AcceptUserConsentInput'
-      responses:
-        '200':
-          description: Consent successfully recorded.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ack'
-        '400':
-          description: Invalid input.
-        '401':
-          description: Unauthorized - user is not authenticated.
-  /api/temp-identities:
-    post:
-      description: Create a temporary identity for users without an account.
-      operationId: CreateTempIdentity
-      tags:
-        - temp-identities
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateTempIdentityRequest'
-      responses:
-        '200':
-          description: Temporary identity created successfully.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TempIdentity'
   /api/plants/{plantId}:
     delete:
+      summary: Not implemented in the example application (answers 404)
       description: Delete a plant
       operationId: DeletePlant
       tags:
@@ -914,6 +449,7 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
   /api/plants/care-schedule:
     get:
+      summary: Not implemented in the example application (answers 404)
       operationId: FetchCareSchedule
       tags:
         - plants
@@ -1038,7 +574,7 @@ paths:
       operationId: CompleteAllTasksForDay
       tags:
         - care-tasks
-      summary: Complete all tasks for a specific day
+      summary: Complete all tasks for a specific day (not implemented in the example application, answers 404)
       description: Complete all TODO care tasks for the specified date. Already completed tasks are skipped. Returns all tasks for the day.
       parameters:
         - name: date
@@ -1260,10 +796,11 @@ paths:
                 $ref: '#/components/schemas/ProblemDetails'
 components:
   securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: The access token cookie set by the OIDC login (/auth/auth-init). Swagger UI can't set it; "Try it out" sends the cookie the browser already has.
   schemas:
     EnableAuthMethodRequest:
       type: object

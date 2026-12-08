@@ -54,7 +54,7 @@ open class KtorBatteriesIT {
             redisContainer.start()
 
             System.setProperty("config.override.database.url", container.jdbcUrl)
-            System.setProperty("config.override.database.username", container.username)
+            System.setProperty("config.override.database.user", container.username)
             System.setProperty("config.override.database.password", container.password)
             System.setProperty("config.override.redis.url", redisContainer.redisUri)
 
