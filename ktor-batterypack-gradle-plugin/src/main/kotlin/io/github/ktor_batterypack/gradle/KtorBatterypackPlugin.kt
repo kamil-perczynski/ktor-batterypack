@@ -11,6 +11,7 @@ import org.gradle.api.tasks.Sync
 import org.gradle.api.tasks.bundling.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import tools.jackson.databind.cfg.PackageVersion
 import java.io.File
 import kotlin.jvm.optionals.getOrNull
 
@@ -54,26 +55,16 @@ class KtorBatterypackPlugin : Plugin<Project> {
         val pluginJar =
             project.files(File(KtorBatterypackPlugin::class.java.protectionDomain.codeSource.location.toURI()))
 
-        val catalogs = project.extensions.getByType(VersionCatalogsExtension::class.java)
-
-        val libs = resolveVersionCatalog(catalogs, extension)
-        val jacksonVersion = libs.findVersion("jackson")
-            .orElseThrow {
-                IllegalStateException("version 'jackson' not found in version catalog '${libs.name}'")
-            }
-            .requiredVersion
-
-        val jacksonDatabind =
-            project.dependencies.create("tools.jackson.core:jackson-databind:$jacksonVersion")
-        val jacksonDataformatYaml =
-            project.dependencies.create("tools.jackson.dataformat:jackson-dataformat-yaml:$jacksonVersion")
-
-        project.dependencies.add("ksp", pluginJar)
-        project.dependencies.add("ksp", jacksonDatabind)
-        project.dependencies.add("ksp", jacksonDataformatYaml)
-
         project.afterEvaluate {
             val className = extension.configMetadataClass ?: return@afterEvaluate
+
+            val catalogs = project.extensions.findByType(VersionCatalogsExtension::class.java)
+            val jacksonVersion = resolveJacksonVersion(catalogs, extension)
+
+            project.dependencies.add("ksp", pluginJar)
+            project.dependencies.add("ksp", "tools.jackson.core:jackson-databind:$jacksonVersion")
+            project.dependencies.add("ksp", "tools.jackson.dataformat:jackson-dataformat-yaml:$jacksonVersion")
+
             project.extensions.configure(KspExtension::class.java) { ksp ->
                 ksp.arg("configMetadataClass", className)
             }
@@ -136,17 +127,31 @@ class KtorBatterypackPlugin : Plugin<Project> {
 
 }
 
-private fun resolveVersionCatalog(
-    catalogs: VersionCatalogsExtension,
+private fun resolveJacksonVersion(
+    catalogs: VersionCatalogsExtension?,
     extension: KtorBatterypackExtension
-): VersionCatalog {
+): String {
+    val catalog = resolveVersionCatalog(catalogs, extension)
+
+    return catalog?.findVersion("jackson")?.getOrNull()?.requiredVersion
+        ?: PackageVersion.VERSION.toString()
+}
+
+private fun resolveVersionCatalog(
+    catalogs: VersionCatalogsExtension?,
+    extension: KtorBatterypackExtension
+): VersionCatalog? {
     val explicit = extension.versionCatalog
 
     if (explicit != null) {
+        checkNotNull(catalogs) { "version catalog '$explicit' not found: the project has no version catalogs" }
         return catalogs.named(explicit)
     }
 
-    val preferred = catalogs.find("batterypackLibs").getOrNull()
+    if (catalogs == null) {
+        return null
+    }
 
-    return preferred ?: catalogs.named("libs")
+    return catalogs.find("batterypackLibs").getOrNull()
+        ?: catalogs.find("libs").getOrNull()
 }
