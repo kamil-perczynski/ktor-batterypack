@@ -15,6 +15,7 @@ interface CodegenType {
     val isSealed: Boolean
     val isAbstract: Boolean
     val declaredMemberProperties: List<DeclaredMember>
+    val memberFunctions: List<MemberFn>
     val annotations: List<CodegenAnnotation>
     val declarationAnnotations: List<CodegenAnnotation>
     val supertypes: List<CodegenType>

@@ -114,20 +114,6 @@ tasks.whenTaskAdded {
     }
 }
 
-class ConstraintDirArgumentProvider(
-    @get:InputDirectory
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    val constraintDir: File
-) : CommandLineArgumentProvider {
-    override fun asArguments(): Iterable<String> {
-        return listOf("ktor.validation.constraint.dir=${constraintDir.absolutePath}")
-    }
-}
-
-ksp {
-    arg(ConstraintDirArgumentProvider(layout.projectDirectory.dir("src/main/resources/constraints").asFile))
-}
-
 sourceSets {
     main {
         kotlin { srcDir("build/generated/openapi/src/main/kotlin") }

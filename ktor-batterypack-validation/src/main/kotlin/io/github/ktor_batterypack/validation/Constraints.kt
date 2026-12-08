@@ -1,5 +1,27 @@
 package io.github.ktor_batterypack.validation
 
+import jakarta.validation.constraints.AssertFalse
+import jakarta.validation.constraints.AssertTrue
+import jakarta.validation.constraints.DecimalMax
+import jakarta.validation.constraints.DecimalMin
+import jakarta.validation.constraints.Digits
+import jakarta.validation.constraints.Email
+import jakarta.validation.constraints.Future
+import jakarta.validation.constraints.FutureOrPresent
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.Negative
+import jakarta.validation.constraints.NegativeOrZero
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Null
+import jakarta.validation.constraints.Past
+import jakarta.validation.constraints.PastOrPresent
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Positive
+import jakarta.validation.constraints.PositiveOrZero
+import jakarta.validation.constraints.Size
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.Clock
@@ -26,6 +48,7 @@ object Constraints {
 
     private val PATTERN_CACHE = ConcurrentHashMap<String, Regex>()
 
+    @ConstraintCheck(NotNull::class, rejectsNull = true)
     @JvmStatic
     fun checkNotNull(prop: String, data: Any?, call: ValidationCall) {
         if (data == null) {
@@ -33,6 +56,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Null::class)
     @JvmStatic
     fun checkNull(prop: String, data: Any?, call: ValidationCall) {
         if (data != null) {
@@ -40,6 +64,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(AssertTrue::class)
     @JvmStatic
     fun checkAssertTrue(prop: String, value: Boolean, call: ValidationCall) {
         if (!value) {
@@ -47,6 +72,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(AssertFalse::class)
     @JvmStatic
     fun checkAssertFalse(prop: String, value: Boolean, call: ValidationCall) {
         if (value) {
@@ -54,6 +80,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NotEmpty::class, rejectsNull = true)
     @JvmStatic
     fun checkNotEmpty(prop: String, data: Collection<*>, call: ValidationCall) {
         if (data.isEmpty()) {
@@ -61,6 +88,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NotEmpty::class, rejectsNull = true)
     @JvmStatic
     fun checkNotEmpty(prop: String, data: Array<*>, call: ValidationCall) {
         if (data.isEmpty()) {
@@ -68,6 +96,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NotEmpty::class, rejectsNull = true)
     @JvmStatic
     fun checkNotEmpty(prop: String, data: Map<*, *>, call: ValidationCall) {
         if (data.isEmpty()) {
@@ -75,6 +104,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NotEmpty::class, rejectsNull = true)
     @JvmStatic
     fun checkNotEmpty(prop: String, data: String, call: ValidationCall) {
         if (data.isEmpty()) {
@@ -82,6 +112,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NotBlank::class, rejectsNull = true)
     @JvmStatic
     fun checkNotBlank(prop: String, data: String, call: ValidationCall) {
         if (data.isBlank()) {
@@ -89,81 +120,97 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Past::class)
     @JvmStatic
     fun checkPast(prop: String, date: Temporal, call: ValidationCall) {
         checkPastComparison(prop, compareToNow(date, call.clock), call)
     }
 
+    @ConstraintCheck(Past::class)
     @JvmStatic
     fun checkPast(prop: String, date: Date, call: ValidationCall) {
         checkPastComparison(prop, date.time.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(Past::class)
     @JvmStatic
     fun checkPast(prop: String, date: Calendar, call: ValidationCall) {
         checkPastComparison(prop, date.timeInMillis.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(Past::class)
     @JvmStatic
     fun checkPast(prop: String, date: MonthDay, call: ValidationCall) {
         checkPastComparison(prop, date.compareTo(MonthDay.now(call.clock)), call)
     }
 
+    @ConstraintCheck(PastOrPresent::class)
     @JvmStatic
     fun checkPastOrPresent(prop: String, date: Temporal, call: ValidationCall) {
         checkPastOrPresentComparison(prop, compareToNow(date, call.clock), call)
     }
 
+    @ConstraintCheck(PastOrPresent::class)
     @JvmStatic
     fun checkPastOrPresent(prop: String, date: Date, call: ValidationCall) {
         checkPastOrPresentComparison(prop, date.time.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(PastOrPresent::class)
     @JvmStatic
     fun checkPastOrPresent(prop: String, date: Calendar, call: ValidationCall) {
         checkPastOrPresentComparison(prop, date.timeInMillis.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(PastOrPresent::class)
     @JvmStatic
     fun checkPastOrPresent(prop: String, date: MonthDay, call: ValidationCall) {
         checkPastOrPresentComparison(prop, date.compareTo(MonthDay.now(call.clock)), call)
     }
 
+    @ConstraintCheck(Future::class)
     @JvmStatic
     fun checkFuture(prop: String, date: Temporal, call: ValidationCall) {
         checkFutureComparison(prop, compareToNow(date, call.clock), call)
     }
 
+    @ConstraintCheck(Future::class)
     @JvmStatic
     fun checkFuture(prop: String, date: Date, call: ValidationCall) {
         checkFutureComparison(prop, date.time.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(Future::class)
     @JvmStatic
     fun checkFuture(prop: String, date: Calendar, call: ValidationCall) {
         checkFutureComparison(prop, date.timeInMillis.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(Future::class)
     @JvmStatic
     fun checkFuture(prop: String, date: MonthDay, call: ValidationCall) {
         checkFutureComparison(prop, date.compareTo(MonthDay.now(call.clock)), call)
     }
 
+    @ConstraintCheck(FutureOrPresent::class)
     @JvmStatic
     fun checkFutureOrPresent(prop: String, date: Temporal, call: ValidationCall) {
         checkFutureOrPresentComparison(prop, compareToNow(date, call.clock), call)
     }
 
+    @ConstraintCheck(FutureOrPresent::class)
     @JvmStatic
     fun checkFutureOrPresent(prop: String, date: Date, call: ValidationCall) {
         checkFutureOrPresentComparison(prop, date.time.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(FutureOrPresent::class)
     @JvmStatic
     fun checkFutureOrPresent(prop: String, date: Calendar, call: ValidationCall) {
         checkFutureOrPresentComparison(prop, date.timeInMillis.compareTo(call.clock.millis()), call)
     }
 
+    @ConstraintCheck(FutureOrPresent::class)
     @JvmStatic
     fun checkFutureOrPresent(prop: String, date: MonthDay, call: ValidationCall) {
         checkFutureOrPresentComparison(prop, date.compareTo(MonthDay.now(call.clock)), call)
@@ -193,6 +240,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Pattern::class)
     @JvmStatic
     fun checkPattern(prop: String, str: String, call: ValidationCall, regexp: String) {
         val pattern = PATTERN_CACHE.computeIfAbsent(regexp) { Regex(it) }
@@ -201,6 +249,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Email::class)
     @JvmStatic
     fun checkEmail(
         prop: String,
@@ -216,6 +265,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Size::class)
     @JvmStatic
     fun checkSize(prop: String, data: String, call: ValidationCall, min: Int, max: Int) {
         if (data.length < min) {
@@ -226,36 +276,43 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Int, call: ValidationCall, value: Long) {
         checkMin(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Int, call: ValidationCall, value: Long) {
         checkMax(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Short, call: ValidationCall, value: Long) {
         checkMin(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Short, call: ValidationCall, value: Long) {
         checkMax(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Byte, call: ValidationCall, value: Long) {
         checkMin(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Byte, call: ValidationCall, value: Long) {
         checkMax(prop, num.toLong(), call, value)
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: BigInteger, call: ValidationCall, value: Long) {
         if (num < BigInteger.valueOf(value)) call.propertyError(
@@ -264,6 +321,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: BigInteger, call: ValidationCall, value: Long) {
         if (num > BigInteger.valueOf(value)) call.propertyError(
@@ -272,6 +330,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: BigDecimal, call: ValidationCall, value: Long) {
         if (num < BigDecimal.valueOf(value)) call.propertyError(
@@ -280,6 +339,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: BigDecimal, call: ValidationCall, value: Long) {
         if (num > BigDecimal.valueOf(value)) call.propertyError(
@@ -288,16 +348,19 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Float, call: ValidationCall, value: Long) {
         checkMin(prop, num.toDouble(), call, value)
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Float, call: ValidationCall, value: Long) {
         checkMax(prop, num.toDouble(), call, value)
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Long, call: ValidationCall, value: Long) {
         if (num < value) call.propertyError(
@@ -306,6 +369,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Long, call: ValidationCall, value: Long) {
         if (num > value) call.propertyError(
@@ -314,6 +378,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Min::class)
     @JvmStatic
     fun checkMin(prop: String, num: Double, call: ValidationCall, value: Long) {
         if (num < value) call.propertyError(
@@ -322,6 +387,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Max::class)
     @JvmStatic
     fun checkMax(prop: String, num: Double, call: ValidationCall, value: Long) {
         if (num > value) call.propertyError(
@@ -330,6 +396,7 @@ object Constraints {
         )
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: BigDecimal, call: ValidationCall) {
         if (value <= BigDecimal.ZERO) {
@@ -337,6 +404,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Int, call: ValidationCall) {
         if (value <= 0) {
@@ -344,6 +412,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Long, call: ValidationCall) {
         if (value <= 0) {
@@ -351,6 +420,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Double, call: ValidationCall) {
         if (value <= 0.0) {
@@ -358,21 +428,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Float, call: ValidationCall) {
         checkPositive(prop, value.toDouble(), call)
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Short, call: ValidationCall) {
         checkPositive(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: Byte, call: ValidationCall) {
         checkPositive(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(Positive::class)
     @JvmStatic
     fun checkPositive(prop: String, value: BigInteger, call: ValidationCall) {
         if (value.signum() <= 0) {
@@ -380,6 +454,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: BigDecimal, call: ValidationCall) {
         if (value < BigDecimal.ZERO) {
@@ -387,6 +462,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Int, call: ValidationCall) {
         if (value < 0) {
@@ -394,6 +470,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Long, call: ValidationCall) {
         if (value < 0) {
@@ -401,6 +478,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Double, call: ValidationCall) {
         if (value < 0.0) {
@@ -408,21 +486,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Float, call: ValidationCall) {
         checkPositiveOrZero(prop, value.toDouble(), call)
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Short, call: ValidationCall) {
         checkPositiveOrZero(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: Byte, call: ValidationCall) {
         checkPositiveOrZero(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(PositiveOrZero::class)
     @JvmStatic
     fun checkPositiveOrZero(prop: String, value: BigInteger, call: ValidationCall) {
         if (value.signum() < 0) {
@@ -430,6 +512,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: BigDecimal, call: ValidationCall) {
         if (value >= BigDecimal.ZERO) {
@@ -437,6 +520,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Int, call: ValidationCall) {
         if (value >= 0) {
@@ -444,6 +528,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Long, call: ValidationCall) {
         if (value >= 0) {
@@ -451,6 +536,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Double, call: ValidationCall) {
         if (value >= 0.0) {
@@ -458,21 +544,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Float, call: ValidationCall) {
         checkNegative(prop, value.toDouble(), call)
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Short, call: ValidationCall) {
         checkNegative(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: Byte, call: ValidationCall) {
         checkNegative(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(Negative::class)
     @JvmStatic
     fun checkNegative(prop: String, value: BigInteger, call: ValidationCall) {
         if (value.signum() >= 0) {
@@ -480,6 +570,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: BigDecimal, call: ValidationCall) {
         if (value > BigDecimal.ZERO) {
@@ -487,6 +578,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Int, call: ValidationCall) {
         if (value > 0) {
@@ -494,6 +586,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Long, call: ValidationCall) {
         if (value > 0) {
@@ -501,6 +594,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Double, call: ValidationCall) {
         if (value > 0.0) {
@@ -508,21 +602,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Float, call: ValidationCall) {
         checkNegativeOrZero(prop, value.toDouble(), call)
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Short, call: ValidationCall) {
         checkNegativeOrZero(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: Byte, call: ValidationCall) {
         checkNegativeOrZero(prop, value.toLong(), call)
     }
 
+    @ConstraintCheck(NegativeOrZero::class)
     @JvmStatic
     fun checkNegativeOrZero(prop: String, value: BigInteger, call: ValidationCall) {
         if (value.signum() > 0) {
@@ -530,6 +628,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(
         prop: String,
@@ -544,21 +643,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: BigInteger, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMin(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Int, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMin(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Long, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMin(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Double, call: ValidationCall, value: String, inclusive: Boolean = true) {
         if (checkedValue.isNaN() || checkedValue == Double.NEGATIVE_INFINITY) {
@@ -571,6 +674,7 @@ object Constraints {
         checkDecimalMin(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Float, call: ValidationCall, value: String, inclusive: Boolean = true) {
         if (checkedValue.isNaN() || checkedValue == Float.NEGATIVE_INFINITY) {
@@ -583,16 +687,19 @@ object Constraints {
         checkDecimalMin(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Short, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMin(prop, checkedValue.toLong().toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: Byte, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMin(prop, checkedValue.toLong().toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMin::class)
     @JvmStatic
     fun checkDecimalMin(prop: String, checkedValue: String, call: ValidationCall, value: String, inclusive: Boolean = true) {
         val number = checkedValue.toBigDecimalOrNull()
@@ -603,6 +710,7 @@ object Constraints {
         checkDecimalMin(prop, number, call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(
         prop: String,
@@ -617,21 +725,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: BigInteger, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMax(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Int, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMax(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Long, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMax(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Double, call: ValidationCall, value: String, inclusive: Boolean = true) {
         if (checkedValue.isNaN() || checkedValue == Double.POSITIVE_INFINITY) {
@@ -644,6 +756,7 @@ object Constraints {
         checkDecimalMax(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Float, call: ValidationCall, value: String, inclusive: Boolean = true) {
         if (checkedValue.isNaN() || checkedValue == Float.POSITIVE_INFINITY) {
@@ -656,16 +769,19 @@ object Constraints {
         checkDecimalMax(prop, checkedValue.toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Short, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMax(prop, checkedValue.toLong().toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: Byte, call: ValidationCall, value: String, inclusive: Boolean = true) {
         checkDecimalMax(prop, checkedValue.toLong().toBigDecimal(), call, value, inclusive)
     }
 
+    @ConstraintCheck(DecimalMax::class)
     @JvmStatic
     fun checkDecimalMax(prop: String, checkedValue: String, call: ValidationCall, value: String, inclusive: Boolean = true) {
         val number = checkedValue.toBigDecimalOrNull()
@@ -676,6 +792,7 @@ object Constraints {
         checkDecimalMax(prop, number, call, value, inclusive)
     }
 
+    @ConstraintCheck(Size::class)
     @JvmStatic
     fun checkSize(prop: String, data: Collection<*>, call: ValidationCall, max: Int, min: Int) {
         if (data.size !in min..max) {
@@ -686,6 +803,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Size::class)
     @JvmStatic
     fun checkSize(prop: String, data: Array<*>, call: ValidationCall, max: Int, min: Int) {
         if (data.size !in min..max) {
@@ -696,6 +814,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Size::class)
     @JvmStatic
     fun checkSize(prop: String, data: Map<*, *>, call: ValidationCall, max: Int, min: Int) {
         if (data.size !in min..max) {
@@ -706,6 +825,7 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: BigDecimal, call: ValidationCall, integer: Int, fraction: Int) {
         val stripped = value.stripTrailingZeros()
@@ -716,21 +836,25 @@ object Constraints {
         }
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: BigInteger, call: ValidationCall, integer: Int, fraction: Int) {
         checkDigits(prop, value.toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Int, call: ValidationCall, integer: Int, fraction: Int) {
         checkDigits(prop, value.toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Long, call: ValidationCall, integer: Int, fraction: Int) {
         checkDigits(prop, value.toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Double, call: ValidationCall, integer: Int, fraction: Int) {
         if (value.isNaN() || value.isInfinite()) {
@@ -740,6 +864,7 @@ object Constraints {
         checkDigits(prop, value.toString().toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Float, call: ValidationCall, integer: Int, fraction: Int) {
         if (value.isNaN() || value.isInfinite()) {
@@ -749,16 +874,19 @@ object Constraints {
         checkDigits(prop, value.toString().toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Short, call: ValidationCall, integer: Int, fraction: Int) {
         checkDigits(prop, value.toLong().toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: Byte, call: ValidationCall, integer: Int, fraction: Int) {
         checkDigits(prop, value.toLong().toBigDecimal(), call, integer, fraction)
     }
 
+    @ConstraintCheck(Digits::class)
     @JvmStatic
     fun checkDigits(prop: String, value: String, call: ValidationCall, integer: Int, fraction: Int) {
         val number = value.toBigDecimalOrNull()

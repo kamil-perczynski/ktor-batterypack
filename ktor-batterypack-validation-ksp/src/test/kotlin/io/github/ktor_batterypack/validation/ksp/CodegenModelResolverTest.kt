@@ -5,6 +5,7 @@ import io.github.ktor_batterypack.validation.example.AppPropsValidator
 import io.github.ktor_batterypack.validation.example.JsonPersonValidator
 import io.github.ktor_batterypack.validation.example.JsonPersonValidator2
 import io.github.ktor_batterypack.validation.invoice.InvoiceCreateValidator
+import io.github.ktor_batterypack.validation.reflection.ReflectionTypeLookup
 import io.github.ktor_batterypack.validation.reflection.ReflectionValidatorInterface
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
@@ -333,7 +334,7 @@ class CodegenModelResolverTest {
     }
 
     private fun resolve(validatorInterface: KClass<*>, mode: CodegenMode): ValidatorModel {
-        val resolved = resolver.resolve(ReflectionValidatorInterface(validatorInterface), mode)
+        val resolved = resolver.resolve(ReflectionValidatorInterface(validatorInterface), mode, ReflectionTypeLookup(), emptyList())
 
         assertThat(resolved.diagnostics).isEmpty()
         return resolved.model!!

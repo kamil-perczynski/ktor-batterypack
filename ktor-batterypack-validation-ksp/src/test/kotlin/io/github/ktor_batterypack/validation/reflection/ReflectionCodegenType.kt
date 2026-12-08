@@ -7,12 +7,14 @@ import io.github.ktor_batterypack.validation.ksp.CodegenSubtype
 import io.github.ktor_batterypack.validation.ksp.CodegenType
 import io.github.ktor_batterypack.validation.ksp.CodegenAnnotation
 import io.github.ktor_batterypack.validation.ksp.DeclaredMember
+import io.github.ktor_batterypack.validation.ksp.MemberFn
 import kotlin.reflect.KClass
 import kotlin.reflect.KType
 import kotlin.reflect.KVisibility
 import kotlin.reflect.full.allSupertypes
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.isSubclassOf
+import kotlin.reflect.full.memberFunctions
 import kotlin.reflect.full.starProjectedType
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -85,6 +87,9 @@ data class ReflectionCodegenType(
                     ReflectionDeclaredMember(property, parameter, hasPrimaryConstructor = primaryConstructor != null)
                 }
         }
+
+    override val memberFunctions: List<MemberFn>
+        get() = kclass.memberFunctions.map { function -> ReflectionMemberFn(function) }
 
     override val annotations: List<CodegenAnnotation>
         get() = ktype.annotations.map { ReflectionCodegenAnnotation(it) }.toList()

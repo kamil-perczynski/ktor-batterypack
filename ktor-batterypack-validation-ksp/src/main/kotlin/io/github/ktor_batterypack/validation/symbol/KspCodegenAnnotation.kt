@@ -47,7 +47,7 @@ class KspCodegenAnnotation(private val annotation: KSAnnotation) : CodegenAnnota
     private fun unwrapKspValue(value: Any): Any {
         return when (value) {
             is List<*> -> value.filterNotNull().map { unwrapKspValue(it) }
-            is KSType -> toAnnotationValue(value.declaration)
+            is KSType -> if (value.isError) value.declaration.simpleName.asString() else toAnnotationValue(value.declaration)
             is KSClassDeclaration -> toAnnotationValue(value)
             is KSAnnotation -> KspCodegenAnnotation(value)
             else -> value

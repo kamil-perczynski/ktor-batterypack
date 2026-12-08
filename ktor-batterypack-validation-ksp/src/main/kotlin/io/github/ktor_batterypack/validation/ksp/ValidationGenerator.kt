@@ -7,32 +7,24 @@ import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.KSDeclarationContainer
 import com.google.devtools.ksp.symbol.KSFile
+import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSNode
 import com.google.devtools.ksp.validate
-import io.github.ktor_batterypack.validation.codegen.constraint.ConstraintDescriptionSource
-import io.github.ktor_batterypack.validation.codegen.constraint.ConstraintRegistry
-import io.github.ktor_batterypack.validation.codegen.constraint.JakartaConstraintsSource
-import io.github.ktor_batterypack.validation.codegen.constraint.YamlFileConstraintsSource
 import io.github.ktor_batterypack.validation.codegen.emit.ValidatorEmitter
 import io.github.ktor_batterypack.validation.symbol.KspCodegenType
+import io.github.ktor_batterypack.validation.symbol.KspTypeLookup
 import io.github.ktor_batterypack.validation.symbol.KspValidatorInterface
+import io.github.ktor_batterypack.validation.symbol.toKspCodegenType
 import com.squareup.kotlinpoet.ksp.writeTo
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
 
 class ValidationGenerator(private val environment: SymbolProcessorEnvironment) : SymbolProcessor {
 
     private val emitter = ValidatorEmitter()
 
     private val modelResolver by lazy {
-        val constraintDescriptorDir = environment.options["ktor.validation.constraint.dir"]
         CodegenModelResolver(
-            constraintRegistry = ConstraintRegistry(
-                sources = loadConstraintDescriptorDir(constraintDescriptorDir)
-                    .plus(listOf(JakartaConstraintsSource()))
-            ),
             jsonNamingStrategy = JsonNamingStrategy.fromOption(environment.options[JsonNamingStrategy.OPTION]),
             strict = environment.options[CodegenModelResolver.STRICT_OPTION]?.trim().toBoolean()
         )
@@ -40,15 +32,31 @@ class ValidationGenerator(private val environment: SymbolProcessorEnvironment) :
 
     private var deferredValidators = emptyList<DeferredValidator>()
 
+    private var reportedRemovedOption = false
+    private val reportedMissingConstraintClasses = mutableSetOf<String>()
+    private var moduleConstraintClasses = emptyList<KspCodegenType>()
+    private var constraintClasses = emptyList<KspCodegenType>()
+
     override fun process(resolver: Resolver): List<KSAnnotated> {
+        if (REMOVED_CONSTRAINT_DIR_OPTION in environment.options && !reportedRemovedOption) {
+            environment.logger.error(
+                "KSP option $REMOVED_CONSTRAINT_DIR_OPTION is no longer supported. Annotate check functions with @ConstraintCheck " +
+                    "and list their classes in @Validator(constraints = [...]) or @JsonValidator(constraints = [...])"
+            )
+            reportedRemovedOption = true
+        }
+
         val deferred = mutableListOf<DeferredValidator>()
+        val typeLookup = KspTypeLookup(resolver)
+        moduleConstraintClasses = findModuleConstraintClasses(resolver)
+        constraintClasses = (findConfiguredConstraintClasses(typeLookup) + moduleConstraintClasses).distinctBy { type -> type.fqName }
 
         for (classDecl in validatorSymbols(resolver, "io.github.ktor_batterypack.annotation.Validator")) {
-            generateValidatorClass(classDecl, CodegenMode.TYPED)?.let { validator -> deferred.add(validator) }
+            generateValidatorClass(classDecl, CodegenMode.TYPED, typeLookup)?.let { validator -> deferred.add(validator) }
         }
 
         for (classDecl in validatorSymbols(resolver, "io.github.ktor_batterypack.annotation.JsonValidator")) {
-            generateValidatorClass(classDecl, CodegenMode.JSON)?.let { validator -> deferred.add(validator) }
+            generateValidatorClass(classDecl, CodegenMode.JSON, typeLookup)?.let { validator -> deferred.add(validator) }
         }
 
         deferredValidators = deferred
@@ -75,7 +83,7 @@ class ValidationGenerator(private val environment: SymbolProcessorEnvironment) :
             .toList()
     }
 
-    private fun generateValidatorClass(classDecl: KSClassDeclaration, mode: CodegenMode): DeferredValidator? {
+    private fun generateValidatorClass(classDecl: KSClassDeclaration, mode: CodegenMode, typeLookup: TypeLookup): DeferredValidator? {
         val qualifiedName = classDecl.qualifiedName?.asString() ?: return null
         environment.logger.info("ValidationGenerator: processing $qualifiedName")
 
@@ -84,7 +92,8 @@ class ValidationGenerator(private val environment: SymbolProcessorEnvironment) :
         }
 
         try {
-            val resolved = modelResolver.resolve(KspValidatorInterface(classDecl), mode)
+            val validatorInterface = KspValidatorInterface(classDecl)
+            val resolved = modelResolver.resolve(validatorInterface, mode, typeLookup, constraintClasses)
             if (resolved.hasUnresolvedTypes) {
                 return defer(classDecl, resolved.diagnostics)
             }
@@ -115,11 +124,27 @@ class ValidationGenerator(private val environment: SymbolProcessorEnvironment) :
     private fun writeValidatorClass(model: ValidatorModel, classDecl: KSClassDeclaration) {
         val sourceFile = classDecl.containingFile ?: return
         val aggregating = model.typeMethods.any { method -> method.dispatch != null }
-        val dependencies = Dependencies(aggregating, *collectSourceFiles(sourceFile, model))
+        val dependencies = Dependencies(aggregating, *collectSourceFiles(sourceFile, model, moduleConstraintClasses))
 
         emitter.emit(model).writeTo(environment.codeGenerator, dependencies)
 
         environment.logger.info("Generated ${model.implClassName.canonicalName}")
+    }
+
+    private fun findConfiguredConstraintClasses(typeLookup: TypeLookup): List<KspCodegenType> {
+        val fqNames = environment.options[CONSTRAINT_CLASSES_OPTION]
+            ?.split(',')
+            ?.map { fqName -> fqName.trim() }
+            ?.filter { fqName -> fqName.isNotEmpty() }
+            .orEmpty()
+
+        return fqNames.mapNotNull { fqName ->
+            val type = typeLookup.findType(fqName) as? KspCodegenType
+            if (type == null && reportedMissingConstraintClasses.add(fqName)) {
+                environment.logger.error("Constraint class `$fqName` listed in KSP option $CONSTRAINT_CLASSES_OPTION was not found")
+            }
+            type
+        }
     }
 
     private data class DeferredValidator(
@@ -134,25 +159,39 @@ class ValidationGeneratorProvider : SymbolProcessorProvider {
     }
 }
 
-private fun loadConstraintDescriptorDir(constraintDescriptorDir: String?): List<ConstraintDescriptionSource> {
-    if (constraintDescriptorDir == null) return emptyList()
+private const val REMOVED_CONSTRAINT_DIR_OPTION = "ktor.validation.constraint.dir"
+private const val CONSTRAINT_CLASSES_OPTION = "ktor.validation.constraint.classes"
+private const val CONSTRAINT_CHECK_FQ_NAME = "io.github.ktor_batterypack.validation.ConstraintCheck"
 
-    return Files.list(Paths.get(constraintDescriptorDir)).use { paths ->
-        paths
-            .filter { path -> Files.isRegularFile(path) && isYamlFile(path) }
-            .sorted()
-            .map { path -> YamlFileConstraintsSource(path) }
-            .toList()
-    }
+private fun findModuleConstraintClasses(resolver: Resolver): List<KspCodegenType> {
+    return resolver.getAllFiles()
+        .flatMap { file -> collectClassDeclarations(file) }
+        .filter { classDecl -> declaresConstraintCheck(classDecl) }
+        .map { classDecl -> toKspCodegenType(classDecl.asStarProjectedType()) }
+        .sortedBy { type -> type.fqName }
+        .toList()
 }
 
-private fun isYamlFile(path: Path): Boolean {
-    val fileName = path.fileName.toString()
-    return fileName.endsWith(".yaml") || fileName.endsWith(".yml")
+private fun collectClassDeclarations(container: KSDeclarationContainer): Sequence<KSClassDeclaration> {
+    return container.declarations
+        .filterIsInstance<KSClassDeclaration>()
+        .flatMap { classDecl -> sequenceOf(classDecl) + collectClassDeclarations(classDecl) }
 }
 
-private fun collectSourceFiles(interfaceFile: KSFile, model: ValidatorModel): Array<KSFile> {
+private fun declaresConstraintCheck(classDecl: KSClassDeclaration): Boolean {
+    return classDecl.declarations
+        .filterIsInstance<KSFunctionDeclaration>()
+        .any { function ->
+            function.annotations.any { annotation ->
+                annotation.shortName.asString() == CONSTRAINT_CHECK_FQ_NAME.substringAfterLast('.') &&
+                    annotation.annotationType.resolve().declaration.qualifiedName?.asString() == CONSTRAINT_CHECK_FQ_NAME
+            }
+        }
+}
+
+private fun collectSourceFiles(interfaceFile: KSFile, model: ValidatorModel, constraintClasses: List<KspCodegenType>): Array<KSFile> {
     val files = linkedSetOf(interfaceFile)
+    constraintClasses.forEach { constraintClass -> constraintClass.containingFile?.let { file -> files.add(file) } }
     model.entryMethods.forEach { method -> collectSourceFiles(method.value.type, files) }
     for (method in model.typeMethods) {
         collectSourceFiles(method.type, files)

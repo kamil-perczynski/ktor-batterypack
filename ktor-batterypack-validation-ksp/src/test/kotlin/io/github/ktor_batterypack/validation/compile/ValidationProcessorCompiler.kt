@@ -14,6 +14,7 @@ import io.github.ktor_batterypack.validation.ValidationResult
 import io.github.ktor_batterypack.validation.ksp.ValidationGeneratorProvider
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.module.kotlin.KotlinModule
+import java.io.File
 import java.io.OutputStream
 
 class ValidationProcessorCompiler {
@@ -25,11 +26,13 @@ class ValidationProcessorCompiler {
     fun compile(
         sources: List<SourceFile>,
         processorOptions: Map<String, String> = emptyMap(),
-        additionalProviders: List<SymbolProcessorProvider> = emptyList()
+        additionalProviders: List<SymbolProcessorProvider> = emptyList(),
+        classpaths: List<File> = emptyList()
     ): JvmCompilationResult {
         val compilation = KotlinCompilation()
         compilation.sources = sources
         compilation.inheritClassPath = true
+        compilation.classpaths = classpaths
         compilation.messageOutputStream = OutputStream.nullOutputStream()
         compilation.useKsp2()
         compilation.symbolProcessorProviders = (listOf(ValidationGeneratorProvider()) + additionalProviders).toMutableList()

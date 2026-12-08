@@ -9,6 +9,8 @@ repositories {
 }
 
 dependencies {
+    compileOnly(libs.jakarta.validation.api)
+    testImplementation(libs.jakarta.validation.api)
     implementation(libs.jackson.databind)
     implementation(libs.jackson.module.kotlin)
     testImplementation(kotlin("test"))

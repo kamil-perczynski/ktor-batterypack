@@ -7,7 +7,6 @@ import com.tschuchort.compiletesting.sourcesGeneratedBySymbolProcessor
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import tools.jackson.databind.json.JsonMapper
-import java.nio.file.Files
 
 class ProcessorDiagnosticsCompileTest {
 
@@ -19,19 +18,7 @@ class ProcessorDiagnosticsCompileTest {
         private val deepValue = (1..11).joinToString("") { level -> "Level$level(" } + "Level12(\" \")" + ")".repeat(11)
 
         private val validResult: JvmCompilationResult by lazy {
-            val constraintDir = Files.createTempDirectory("tagged-constraints")
-            Files.writeString(
-                constraintDir.resolve("tagged-constraints.yaml"),
-                """
-                defaults:
-                  className: fixture.diag.TaggedConstraints
-                constraints:
-                  - annotation: fixture.diag.Tagged
-                    supportedTypes:
-                      - kotlin.String
-                """.trimIndent()
-            )
-            compiler.compile(listOf(VALID_MODEL), mapOf("ktor.validation.constraint.dir" to constraintDir.toString()))
+            compiler.compile(listOf(VALID_MODEL))
         }
 
         private val invalidResult: JvmCompilationResult by lazy {
@@ -44,6 +31,7 @@ class ProcessorDiagnosticsCompileTest {
             package fixture.diag
 
             import io.github.ktor_batterypack.annotation.Validator
+            import io.github.ktor_batterypack.validation.ConstraintCheck
             import io.github.ktor_batterypack.validation.SingleConstraintError
             import io.github.ktor_batterypack.validation.ValidationCall
             import io.github.ktor_batterypack.validation.ValidationResult
@@ -65,6 +53,7 @@ class ProcessorDiagnosticsCompileTest {
 
             object TaggedConstraints {
                 @JvmStatic
+                @ConstraintCheck(Tagged::class)
                 fun checkTagged(prop: String, value: String, call: ValidationCall, mode: Mode, type: KClass<*>, marker: Char, weight: Float, label: String) {
                     if (value != label) {
                         call.propertyError(prop, SingleConstraintError("Tagged", mode.name + " " + type.simpleName + " " + marker + " " + weight + " " + label))

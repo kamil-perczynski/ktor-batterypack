@@ -1,5 +1,0 @@
-$schema: ../../../../../ktor-batterypack-validation-ksp/src/main/resources/constraints-descriptor.schema.yaml
-defaults:
-  className: io.github.kperczynski.libs.ktor.client.EmailConstraints
-constraints:
-  - annotation: io.github.kperczynski.libs.ktor.client.Email

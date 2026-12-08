@@ -160,7 +160,7 @@ skips generating that validator:
 - subtypes that are generic or do not extend the type listing them in `@JsonSubTypes`;
 - in JSON mode, unsupported `@JsonTypeInfo` settings and a type id that maps to more than one subtype.
 
-Constraint annotations without a descriptor (anything in `jakarta.validation.constraints` or meta-annotated with
+Constraint annotations without a check function (anything in `jakarta.validation.constraints` or meta-annotated with
 `@Constraint`) are ignored with a warning. Set the KSP option `ktor.validation.strict` to `true` to fail the build
 instead:
 
@@ -254,37 +254,50 @@ Typed validators always report errors under the Kotlin property name.
 
 ## Custom constraints
 
-Point `ktor.validation.constraint.dir` at a directory of constraint descriptor YAML files
-(schema: `constraints-descriptor.schema.yaml`):
+Annotate a check function with `@ConstraintCheck` and name the annotation it implements. The annotation itself needs no
+changes, so this works for annotations you cannot modify as well:
 
-```yaml
-defaults:
-  className: com.example.EvenConstraints
-constraints:
-  - annotation: com.example.Even
-  - annotation: com.example.Present
-    rejectsNull: true
-    supportedTypes:
-      - kotlin.String
-      - kotlin.collections.Collection
-  - annotation: com.example.Iban
-    className: com.example.BankConstraints
-    json:
-      className: com.example.JsonBankConstraints
+```kotlin
+annotation class Even
+
+object EvenConstraints {
+    @ConstraintCheck(Even::class)
+    fun checkEven(prop: String, value: Int, call: ValidationCall) {
+        if (value % 2 != 0) {
+            call.propertyError(prop, SingleConstraintError("Even"))
+        }
+    }
+
+    @ConstraintCheck(Even::class)
+    fun checkEven(prop: String, value: Collection<*>, call: ValidationCall) { ... }
+
+    @ConstraintCheck(Even::class)
+    fun checkEven(prop: String, value: ArrayNode, call: ValidationCall) { ... }
+}
 ```
 
-By default a constraint is called as `EvenConstraints.checkEven(prop, value, call, <annotation args>)`, and only when
-the value is present. Annotation arguments are passed as named arguments, rendered as Kotlin literals: strings, chars,
-numbers, enum entries, `KClass` references, arrays (as `arrayOf(...)`) and nested annotations are supported.
-Set `rejectsNull: true` to make the property required; a missing value is then reported as `NotNull`.
-Set `className` to call a constraint on another class or object than `defaults.className`; class names must be fully
-qualified. Set `methodName` to call another method than `check` + the annotation's simple name, for example when a
-custom `com.example.Email` sits next to `jakarta.validation.constraints.Email`. Constraints are matched by their fully
-qualified annotation name, so both apply.
+A check is called as `EvenConstraints.checkEven(prop, value, call, <annotation args>)`, and only when the value is
+present. It must be a public function on an `object` (or a class with static functions) declared as
+`fun name(prop: String, value: T, call: ValidationCall, <annotation arguments>)`. Annotation arguments are passed as
+named arguments, so declare a parameter with the same name for each of them. They are rendered as Kotlin literals:
+strings, chars, numbers, enum entries, `KClass` references, arrays (as `arrayOf(...)`) and nested annotations are
+supported. Set `rejectsNull = true` to make the property required; a missing value is then reported as `NotNull`.
 
-JSON validators call the same method unless `json.className` or `json.methodName` points them elsewhere, for example
-to an overload that accepts the `ArrayNode` or `ObjectNode` of a list or map property.
+The processor picks the overload whose `value` parameter accepts the property type, and fails the build when there is
+none. A typed validator passes the property value; a JSON validator passes the value read from JSON, which is an
+`ArrayNode` for lists, an `ObjectNode` for objects and maps, and a `String` for enums. Signature mistakes, missing
+annotation-argument parameters and unsupported property types are reported as build errors on the annotated property.
 
-`supportedTypes` lists the fully qualified Kotlin types the constraint may annotate; the build fails when it is
-applied to any other type. `kotlin.collections.Collection` matches any collection or `Array`, and
-`kotlin.collections.Map` matches any map. Without `supportedTypes`, the type is not checked.
+Check functions in the module that runs the processor are found automatically. Classes from other modules are listed
+in the KSP option `ktor.validation.constraint.classes`, as comma-separated fully qualified names:
+
+```kotlin
+ksp {
+    arg("ktor.validation.constraint.classes", "com.example.EvenConstraints,com.example.BankConstraints")
+}
+```
+
+Your checks take precedence over the built-in ones, so a check for `jakarta.validation.constraints.NotBlank` replaces
+the built-in `NotBlank`. Checks of two of your classes that both accept the same property type fail the build.
+Constraints are matched by their fully qualified annotation name, so a custom `com.example.Email` and
+`jakarta.validation.constraints.Email` on the same property both apply.

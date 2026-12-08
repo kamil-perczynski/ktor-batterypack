@@ -2,14 +2,18 @@ package io.github.ktor_batterypack.validation.ksp
 
 import com.squareup.kotlinpoet.TypeName
 import io.github.ktor_batterypack.validation.codegen.constraint.ConstraintCall
+import io.github.ktor_batterypack.validation.codegen.constraint.ConstraintMatch
 import io.github.ktor_batterypack.validation.codegen.constraint.ConstraintRegistry
 import io.github.ktor_batterypack.validation.ksp.CodegenDiagnostic.Severity
 
 private const val MAX_TYPE_METHODS = 1000
 
 private const val JSON_NODE_FQ_NAME = "tools.jackson.databind.JsonNode"
-private const val COLLECTION_TOKEN = "kotlin.collections.Collection"
-private const val MAP_TOKEN = "kotlin.collections.Map"
+private const val ARRAY_NODE_FQ_NAME = "tools.jackson.databind.node.ArrayNode"
+private const val OBJECT_NODE_FQ_NAME = "tools.jackson.databind.node.ObjectNode"
+private const val STRING_FQ_NAME = "kotlin.String"
+private const val CONSTRAINTS_FQ_NAME = "io.github.ktor_batterypack.validation.Constraints"
+private const val JSON_CONSTRAINTS_FQ_NAME = "io.github.ktor_batterypack.validation.JsonConstraints"
 private const val CLOCK_PROPERTY = "clock"
 private const val CLOCK_FQ_NAME = "java.time.Clock"
 
@@ -18,7 +22,6 @@ private val CONSTRAINT_PACKAGE_PREFIXES = listOf("jakarta.validation.constraints
 private val CONSTRAINT_META_ANNOTATIONS = setOf("jakarta.validation.Constraint", "javax.validation.Constraint")
 
 class CodegenModelResolver(
-    private val constraintRegistry: ConstraintRegistry = ConstraintRegistry.default(),
     private val jsonNamingStrategy: JsonNamingStrategy = JsonNamingStrategy.IDENTITY,
     private val strict: Boolean = false
 ) {
@@ -27,13 +30,20 @@ class CodegenModelResolver(
         const val STRICT_OPTION = "ktor.validation.strict"
     }
 
-    fun resolve(validatorInterface: ValidatorInterface, mode: CodegenMode): ResolvedValidator {
-        return Resolution(validatorInterface, mode).resolve()
+    fun resolve(
+        validatorInterface: ValidatorInterface,
+        mode: CodegenMode,
+        typeLookup: TypeLookup,
+        constraintClasses: List<CodegenType>
+    ): ResolvedValidator {
+        return Resolution(validatorInterface, mode, typeLookup, constraintClasses).resolve()
     }
 
     private inner class Resolution(
         private val validatorInterface: ValidatorInterface,
-        private val mode: CodegenMode
+        private val mode: CodegenMode,
+        private val typeLookup: TypeLookup,
+        constraintClasses: List<CodegenType>
     ) {
         private val names = CodegenNames.of(validatorInterface)
         private val implementedFunctions = validatorInterface.memberFunctions.filter { isImplementedValidation(it) }
@@ -41,6 +51,7 @@ class CodegenModelResolver(
         private val pending = ArrayDeque<MethodRequest>()
         private val diagnostics = linkedSetOf<CodegenDiagnostic>()
         private var hasUnresolvedTypes = false
+        private val constraintRegistry = ConstraintRegistry(listOf(constraintClasses) + builtInConstraintClasses())
 
         fun resolve(): ResolvedValidator {
             val functions = validatorInterface.memberFunctions
@@ -50,7 +61,7 @@ class CodegenModelResolver(
                 if (MemberFnShape.of(function) == MemberFnShape.VALIDATE_CALL) {
                     val type = modelType(function)
                     val location = parameterLocation(function)
-                    checkValue(type, emptyList(), location, function.symbol)
+                    checkValue(type, location, function.symbol)
                     schedule(
                         MethodRequest(
                             name = function.name,
@@ -95,6 +106,11 @@ class CodegenModelResolver(
                 typeMethods = typeMethods.sortedBy { method -> method.name }
             )
             return ResolvedValidator(model, diagnostics.toList(), hasUnresolvedTypes)
+        }
+
+        private fun builtInConstraintClasses(): List<List<CodegenType>> {
+            val builtIn = if (mode == CodegenMode.JSON) listOf(JSON_CONSTRAINTS_FQ_NAME, CONSTRAINTS_FQ_NAME) else listOf(CONSTRAINTS_FQ_NAME)
+            return builtIn.map { fqName -> listOfNotNull(typeLookup.findType(fqName)) }
         }
 
         private fun checkProperty(property: ValidatorProperty): Boolean {
@@ -220,7 +236,7 @@ class CodegenModelResolver(
         private fun toEntryMethod(function: MemberFn): EntryMethod {
             val type = modelType(function)
             val location = parameterLocation(function)
-            val valid = checkValue(type, emptyList(), location, function.symbol)
+            val valid = checkValue(type, location, function.symbol)
             return EntryMethod(
                 name = function.name,
                 paramName = function.paramName,
@@ -367,8 +383,8 @@ class CodegenModelResolver(
             val kind = ValueKind.of(type)
             val location = "property `${parentType.name}.${property.name}`"
             val annotations = property.annotations + type.annotations
-            val valid = checkValue(type, annotations, location, property.symbol)
-            val constraints = constraintRegistry.toConstraints(annotations, mode)
+            val valid = checkValue(type, location, property.symbol)
+            val constraints = toConstraints(type, annotations, location, property.symbol)
             val required = rejectsNull(constraints) || (!type.isMarkedNullable && !property.hasDefault)
 
             val validateWith = when {
@@ -400,8 +416,8 @@ class CodegenModelResolver(
         }
 
         private fun toItemModel(type: CodegenType, location: String, symbol: Any?): ValueModel {
-            val valid = checkValue(type, type.annotations, location, symbol)
-            val constraints = constraintRegistry.toConstraints(type.annotations, mode)
+            val valid = checkValue(type, location, symbol)
+            val constraints = toConstraints(type, type.annotations, location, symbol)
             val required = !type.isMarkedNullable || rejectsNull(constraints)
 
             return ValueModel(
@@ -450,18 +466,11 @@ class CodegenModelResolver(
             return request.name
         }
 
-        private fun checkValue(
-            type: CodegenType,
-            annotations: List<CodegenAnnotation>,
-            location: String,
-            symbol: Any?
-        ): Boolean {
+        private fun checkValue(type: CodegenType, location: String, symbol: Any?): Boolean {
             if (!type.isResolved) {
                 unsupportedType(type, "${capitalize(location)} has", symbol)
                 return false
             }
-
-            checkConstraints(type, annotations, location, symbol)
 
             val kind = ValueKind.of(type)
             if ((kind == ValueKind.LIST || kind == ValueKind.MAP) && findItemType(type, kind) == null) {
@@ -474,35 +483,50 @@ class CodegenModelResolver(
             return true
         }
 
-        private fun checkConstraints(
+        private fun toConstraints(
             type: CodegenType,
             annotations: List<CodegenAnnotation>,
             location: String,
             symbol: Any?
-        ) {
-            for (annotation in constraintRegistry.unwrapContainerAnnotations(annotations)) {
-                val descriptor = constraintRegistry.findDescriptor(annotation.fqName)
-                if (descriptor == null) {
-                    if (isConstraintAnnotation(annotation)) {
-                        report(
-                            if (strict) Severity.ERROR else Severity.WARNING,
-                            "Constraint @${annotation.name} on $location is not supported and is ignored. " +
-                                "Describe it in a constraints descriptor (ktor.validation.constraint.dir)",
-                            symbol
-                        )
-                    }
-                    continue
-                }
+        ): List<ConstraintCall> {
+            if (!type.isResolved) {
+                return emptyList()
+            }
 
-                val supportedTypes = descriptor.supportedTypes ?: continue
-                if (supportedTypes.none { supportedType -> isSupportedType(type, supportedType) }) {
-                    error(
-                        "Constraint @${annotation.name} cannot be applied to $location of type `${type.fqName}`. " +
-                            "Supported types: ${supportedTypes.joinToString(", ")}",
-                        symbol
-                    )
+            val valueType = constraintValueType(type)
+            return constraintRegistry.unwrapContainerAnnotations(annotations).mapNotNull { annotation ->
+                when (val match = constraintRegistry.resolve(annotation, valueType, location, type)) {
+                    is ConstraintMatch.Found -> match.call
+                    is ConstraintMatch.Rejected -> {
+                        error(match.message, symbol)
+                        null
+                    }
+                    ConstraintMatch.Unregistered -> {
+                        if (isConstraintAnnotation(annotation)) {
+                            report(
+                                if (strict) Severity.ERROR else Severity.WARNING,
+                                "Constraint @${annotation.name} on $location is not supported and is ignored. " +
+                                    "Annotate a check function with @ConstraintCheck(${annotation.name}::class)",
+                                symbol
+                            )
+                        }
+                        null
+                    }
                 }
             }
+        }
+
+        private fun constraintValueType(type: CodegenType): CodegenType {
+            if (mode == CodegenMode.TYPED) {
+                return type
+            }
+            val jsonFqName = when (ValueKind.of(type)) {
+                ValueKind.SCALAR -> return type
+                ValueKind.ENUM -> STRING_FQ_NAME
+                ValueKind.LIST -> ARRAY_NODE_FQ_NAME
+                ValueKind.OBJECT, ValueKind.MAP -> OBJECT_NODE_FQ_NAME
+            }
+            return typeLookup.findType(jsonFqName) ?: type
         }
 
         private fun checkNotNull(required: Boolean, type: CodegenType): Boolean {
@@ -577,14 +601,6 @@ private fun isConstraintAnnotation(annotation: CodegenAnnotation): Boolean {
         return true
     }
     return annotation.metaAnnotations.any { metaAnnotation -> metaAnnotation in CONSTRAINT_META_ANNOTATIONS }
-}
-
-private fun isSupportedType(type: CodegenType, supportedType: String): Boolean {
-    return when (supportedType) {
-        COLLECTION_TOKEN -> type.isCollection
-        MAP_TOKEN -> type.isMap
-        else -> type.fqName == supportedType
-    }
 }
 
 private fun capitalize(value: String): String {

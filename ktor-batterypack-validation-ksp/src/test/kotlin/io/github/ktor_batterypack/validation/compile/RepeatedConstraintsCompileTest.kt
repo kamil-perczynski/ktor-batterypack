@@ -5,11 +5,8 @@ import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import com.tschuchort.compiletesting.SourceFile
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
-import java.nio.file.Files
-import java.nio.file.Path
 
 class RepeatedConstraintsCompileTest {
 
@@ -113,18 +110,7 @@ class RepeatedConstraintsCompileTest {
     }
 
     @Test
-    fun `custom constraints sharing a simple name with a jakarta constraint are both enforced`(@TempDir constraintDir: Path) {
-        Files.writeString(
-            constraintDir.resolve("email-constraints.yaml"),
-            """
-            defaults:
-              className: fixture.email.EmailRules
-            constraints:
-              - annotation: fixture.email.Email
-                methodName: checkCorporateEmail
-            """.trimIndent()
-        )
-
+    fun `custom constraints sharing a simple name with a jakarta constraint are both enforced`() {
         val custom = compiler.compile(
             listOf(
                 SourceFile.kotlin(
@@ -133,6 +119,7 @@ class RepeatedConstraintsCompileTest {
                     package fixture.email
 
                     import io.github.ktor_batterypack.annotation.Validator
+                    import io.github.ktor_batterypack.validation.ConstraintCheck
                     import io.github.ktor_batterypack.validation.SingleConstraintError
                     import io.github.ktor_batterypack.validation.ValidationCall
                     import io.github.ktor_batterypack.validation.ValidationResult
@@ -141,6 +128,7 @@ class RepeatedConstraintsCompileTest {
 
                     object EmailRules {
                         @JvmStatic
+                        @ConstraintCheck(Email::class)
                         fun checkCorporateEmail(prop: String, value: String, call: ValidationCall) {
                             if (!value.endsWith("@corp.example")) {
                                 call.propertyError(prop, SingleConstraintError("CorporateEmail"))
@@ -167,8 +155,7 @@ class RepeatedConstraintsCompileTest {
                     }
                     """
                 )
-            ),
-            processorOptions = mapOf("ktor.validation.constraint.dir" to constraintDir.toString())
+            )
         )
 
         assertThat(custom.exitCode).withFailMessage(custom.messages).isEqualTo(ExitCode.OK)

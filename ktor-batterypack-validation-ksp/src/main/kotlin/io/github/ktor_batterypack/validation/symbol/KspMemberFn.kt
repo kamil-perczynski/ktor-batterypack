@@ -22,7 +22,7 @@ class KspMemberFn(private val fn: KSFunctionDeclaration) : MemberFn {
 
     override val params: List<MemberFnParam>
         get() = fn.parameters.map {
-            MemberFnParam(it.name?.toString()!!, toKspCodegenType(it.type.resolve()))
+            MemberFnParam(it.name?.asString()!!, toKspCodegenType(it.type.resolve()))
         }
 
     override val returnType: CodegenType?

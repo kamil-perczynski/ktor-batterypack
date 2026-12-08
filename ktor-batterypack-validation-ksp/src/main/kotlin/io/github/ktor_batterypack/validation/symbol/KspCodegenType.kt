@@ -19,6 +19,7 @@ import io.github.ktor_batterypack.validation.ksp.CodegenAnnotation
 import io.github.ktor_batterypack.validation.ksp.CodegenSubtype
 import io.github.ktor_batterypack.validation.ksp.CodegenType
 import io.github.ktor_batterypack.validation.ksp.DeclaredMember
+import io.github.ktor_batterypack.validation.ksp.MemberFn
 
 class KspCodegenType(
     private val type: KSType,
@@ -135,6 +136,9 @@ class KspCodegenType(
                 }
                 .toList()
         }
+
+    override val memberFunctions: List<MemberFn>
+        get() = classDecl?.getAllFunctions()?.map { function -> KspMemberFn(function) }?.toList().orEmpty()
 
     override val annotations: List<CodegenAnnotation>
         get() = typeAnnotations.map { KspCodegenAnnotation(it) }

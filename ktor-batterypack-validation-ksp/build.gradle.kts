@@ -16,7 +16,6 @@ dependencies {
     implementation(libs.kotlinpoet)
     implementation(libs.kotlinpoet.ksp)
     implementation(libs.jackson.databind)
-    implementation(libs.jackson.dataformat.yaml)
     implementation(libs.jackson.module.kotlin)
     testImplementation(kotlin("test"))
     testImplementation(libs.assertj.core)
