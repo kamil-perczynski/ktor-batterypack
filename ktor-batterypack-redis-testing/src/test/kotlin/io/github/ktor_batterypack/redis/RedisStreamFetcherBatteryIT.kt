@@ -125,6 +125,64 @@ class RedisStreamFetcherBatteryIT : RedisBatteryIT() {
     }
 
     @Test
+    fun `should reclaim more than autoclaimCount messages in one autoclaim pass`() = runBlocking {
+        // given: a dead consumer holding more pending messages than one XAUTOCLAIM call returns
+        val stream = "test-autoclaim-drain-${UUID.randomUUID()}"
+        val group = "test-autoclaim-drain-group"
+        val payloads = (1..25).map { "payload-$it" }
+
+        async.xgroupCreate(
+            XReadArgs.StreamOffset.from(stream, "0"),
+            group,
+            XGroupCreateArgs().mkstream(true)
+        ).await()
+        payloads.forEach { async.xadd(stream, mapOf("_p" to it)).await() }
+
+        val claimed = async
+            .xreadgroup(
+                Consumer.from(group, "dead-consumer"),
+                XReadArgs.StreamOffset.from(stream, ">")
+            )
+            .await()
+        assertThat(claimed).hasSize(25)
+
+        val drainProps = RedisProps(
+            streams = RedisStreamProps(
+                fetcher = FetcherProps(
+                    fetchingTimeout = 100,
+                    fetchingCount = 10,
+                    autoclaimIntervalMs = 2000,
+                    autoclaimMinIdleMs = 200,
+                    autoclaimCount = 10,
+                    lagCheckIntervalMs = 1000,
+                )
+            ),
+        )
+
+        // when: a new fetcher starts and runs its first autoclaim pass
+        val listener = MsgCapturingRedisListener(stream)
+        val fetcher = RedisStreamFetcher(
+            consumerId = "drainer",
+            redisClient = redisClient,
+            consumerGroup = group,
+            autoclaimMinIdleMs = 200,
+            loops = listOf(
+                RedisStreamFetchingLoop(redisClient, messageProcessor, metrics, drainProps),
+                RedisStreamAutoclaimLoop(redisClient, messageProcessor, metrics, drainProps),
+            ),
+            listeners = listOf(listener),
+        )
+        closer.add { fetcher.close() }
+
+        fetcher.onInit()
+
+        // then: all messages are reclaimed before a second pass could run
+        awaitUntil(3500.milliseconds) { listener.payloads.size == payloads.size }
+        assertThat(listener.payloads.map { it.payload }).containsExactlyInAnyOrderElementsOf(payloads)
+        Unit
+    }
+
+    @Test
     fun `should cleanup inactive consumers on init`() = runBlocking {
         // given: a stream with an old inactive consumer
         val stream = "test-cleanup-${UUID.randomUUID()}"

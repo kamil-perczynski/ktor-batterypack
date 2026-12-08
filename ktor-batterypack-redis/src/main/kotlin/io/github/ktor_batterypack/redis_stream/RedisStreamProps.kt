@@ -31,7 +31,7 @@ data class FetcherProps(
     val autoclaimIntervalMs: Long = 30000L,
     @param:JsonPropertyDescription("Minimum idle time before a message is eligible for autoclaim, in milliseconds")
     val autoclaimMinIdleMs: Long = 60000L,
-    @param:JsonPropertyDescription("Maximum number of messages to claim in a single autoclaim pass")
+    @param:JsonPropertyDescription("Maximum number of messages to claim per XAUTOCLAIM call; each autoclaim pass repeats the call until the whole pending list was scanned")
     val autoclaimCount: Long = 10L,
     @param:JsonPropertyDescription("Interval between lag checks, in milliseconds")
     val lagCheckIntervalMs: Long = 30000L,

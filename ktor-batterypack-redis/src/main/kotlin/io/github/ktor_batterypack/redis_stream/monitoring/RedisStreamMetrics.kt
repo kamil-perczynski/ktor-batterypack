@@ -22,6 +22,8 @@ class RedisStreamMetrics(private val meterRegistry: MeterRegistry) {
         .description("Redis stream consumer information")
         .register(meterRegistry)
 
+    private val streamInfoByGroup = mutableMapOf<String, List<StreamConsumerMetrics>>()
+
     fun recordListenerDuration(
         stream: String,
         consumerGroup: String,
@@ -52,41 +54,47 @@ class RedisStreamMetrics(private val meterRegistry: MeterRegistry) {
             .increment()
     }
 
-    fun recordStreamInfo(consumers: List<StreamConsumerMetrics>) {
-        streamInfoGauge.register(
-            consumers.flatMap { c ->
-                listOf<MultiGauge.Row<*>>(
-                    MultiGauge.Row.of(
-                        Tags.of(
-                            "stream", c.stream,
-                            "consumerGroup", c.consumerGroup,
-                            "consumer", c.consumerId,
-                            "type", "idle",
-                        ),
-                        c.idle.toDouble()
-                    ),
-
-                    MultiGauge.Row.of(
-                        Tags.of(
-                            "stream", c.stream,
-                            "consumerGroup", c.consumerGroup,
-                            "consumer", c.consumerId,
-                            "type", "pending",
-                        ),
-                        c.pending.toDouble()
-                    ),
-
-                    MultiGauge.Row.of(
-                        Tags.of(
-                            "stream", c.stream,
-                            "consumerGroup", c.consumerGroup,
-                            "consumer", c.consumerId,
-                            "type", "inactive",
-                        ),
-                        c.inactive?.toDouble() ?: -1
-                    )
-                )
+    fun recordStreamInfo(consumerGroup: String, consumers: List<StreamConsumerMetrics>) {
+        synchronized(streamInfoByGroup) {
+            if (consumers.isEmpty()) {
+                streamInfoByGroup.remove(consumerGroup)
+            } else {
+                streamInfoByGroup[consumerGroup] = consumers
             }
-        )
+            streamInfoGauge.register(streamInfoByGroup.values.flatten().flatMap(::streamInfoRows), true)
+        }
     }
+
+    private fun streamInfoRows(c: StreamConsumerMetrics): List<MultiGauge.Row<*>> =
+        listOf(
+            MultiGauge.Row.of(
+                Tags.of(
+                    "stream", c.stream,
+                    "consumerGroup", c.consumerGroup,
+                    "consumer", c.consumerId,
+                    "type", "idle",
+                ),
+                c.idle.toDouble()
+            ),
+
+            MultiGauge.Row.of(
+                Tags.of(
+                    "stream", c.stream,
+                    "consumerGroup", c.consumerGroup,
+                    "consumer", c.consumerId,
+                    "type", "pending",
+                ),
+                c.pending.toDouble()
+            ),
+
+            MultiGauge.Row.of(
+                Tags.of(
+                    "stream", c.stream,
+                    "consumerGroup", c.consumerGroup,
+                    "consumer", c.consumerId,
+                    "type", "inactive",
+                ),
+                c.inactive?.toDouble() ?: -1
+            )
+        )
 }

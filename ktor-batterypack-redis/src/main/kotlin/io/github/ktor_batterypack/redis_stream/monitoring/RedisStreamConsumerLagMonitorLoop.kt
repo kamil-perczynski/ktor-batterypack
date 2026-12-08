@@ -65,7 +65,7 @@ class RedisStreamConsumerLagMonitorLoop(
                         log.debug("Failed to read consumers for stream {}: {}", stream, e.message)
                     }
                 }
-                metrics.recordStreamInfo(allConsumers)
+                metrics.recordStreamInfo(consumerGroup, allConsumers)
                 delay(lagCheckIntervalMs.milliseconds)
             }
         }
@@ -76,6 +76,7 @@ class RedisStreamConsumerLagMonitorLoop(
                     scope.cancel()
                     scope.coroutineContext.job.join()
                 }
+                metrics.recordStreamInfo(consumerGroup, emptyList())
                 connection.close()
             }
         }
