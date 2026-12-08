@@ -44,6 +44,7 @@ dependencies {
 
     implementation(ktorLibs.server.webjars)
     implementation(ktorLibs.server.auth.oidc)
+    implementation(ktorLibs.server.forwardedHeader)
     implementation(libs.webjars.swagger.ui)
 
     implementation(libs.exposed.core)

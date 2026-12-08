@@ -36,7 +36,7 @@ class OidcIdpClient(
 
         if (!userinfo.status.isSuccess()) {
             log.error("Failed to fetch userinfo: status=${userinfo.status}, body=$responseBody")
-            throw IdpHttpClientException("Failed to fetch userinfo: status=${userinfo.status}, body=$responseBody")
+            throw IdpHttpClientException("Failed to fetch userinfo: status=${userinfo.status}")
         }
 
         val parsed = try {
@@ -66,7 +66,7 @@ class OidcIdpClient(
 
         if (!response.status.isSuccess()) {
             log.error("Failed to refresh tokens: status=${response.status}, body=$responseBody")
-            throw IdpHttpClientException("Failed to refresh tokens: status=${response.status}, body=$responseBody")
+            throw IdpHttpClientException("Failed to refresh tokens: status=${response.status}")
         }
 
         return try {

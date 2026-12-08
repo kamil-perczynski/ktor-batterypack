@@ -60,7 +60,7 @@ class OidcController(
             call.respondRedirect("/")
         }
 
-        routing.get("/auth/refresh-auth") {
+        routing.post("/auth/refresh-auth") {
             val res = refreshAuth()
             call.respond(HttpStatusCode.OK, res)
         }
@@ -172,7 +172,7 @@ class OidcController(
 
         val tokens = idpClient.refreshTokens(refreshToken)
 
-        authCookies.write(call, tokens.accessToken, tokens.refreshToken, tokens.expiresIn)
+        authCookies.write(call, tokens.accessToken, tokens.expiresIn, tokens.refreshToken)
 
         return AckDto(ok = true)
     }

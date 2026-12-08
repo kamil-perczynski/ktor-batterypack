@@ -27,7 +27,6 @@ redis:
     consumerGroup: ktor-example
 
 oidc:
-  enabled: true
   issuer: "https://cognito-idp.eu-north-1.amazonaws.com/eu-north-1_SyYIRtySr"
   baseUrl: "https://eu-north-1syyirtysr.auth.eu-north-1.amazoncognito.com"
   clientId: "2srdne4f5vdutrcbuo7p7iucr5"
