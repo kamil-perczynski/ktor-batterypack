@@ -1,5 +1,7 @@
 package io.github.ktor_batterypack.redis
 
+import io.github.ktor_batterypack.core.health.HealthStatus
+import io.github.ktor_batterypack.redis.monitoring.RedisReadinessCheck
 import io.github.ktor_batterypack.redis.testing.RedisBatteryIT
 import io.lettuce.core.RedisClient
 import io.lettuce.core.XAddArgs
@@ -49,6 +51,14 @@ class RedisConnectivityBatteryIT : RedisBatteryIT() {
 
         // then: the key no longer exists
         assertThat(deleted).isNull()
+    }
+
+    @Test
+    fun `should report UP when redis answers PING`() = runBlocking {
+        val result = RedisReadinessCheck(redisClient).check()
+
+        assertThat(result.status).isEqualTo(HealthStatus.UP)
+        Unit
     }
 
     @Test

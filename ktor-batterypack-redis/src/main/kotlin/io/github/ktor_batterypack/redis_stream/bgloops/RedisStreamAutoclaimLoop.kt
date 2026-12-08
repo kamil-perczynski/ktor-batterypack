@@ -91,30 +91,33 @@ class RedisStreamAutoclaimLoop(
         listeners: Map<String, RedisStreamListener>,
         connection: StatefulRedisConnection<String, String>,
     ) {
-        val args = XAutoClaimArgs<String>()
-            .consumer(consumer)
-            .minIdleTime(autoclaimMinIdleMs)
-            .startId("0-0")
-            .count(autoclaimCount)
+        var startId = "0-0"
+        do {
+            val args = XAutoClaimArgs<String>()
+                .consumer(consumer)
+                .minIdleTime(autoclaimMinIdleMs)
+                .startId(startId)
+                .count(autoclaimCount)
 
-        val result: ClaimedMessages<String, String> = connection
-            .async()
-            .xautoclaim(stream, args)
-            .await()
+            val result: ClaimedMessages<String, String> = connection
+                .async()
+                .xautoclaim(stream, args)
+                .await()
 
-        val messages = result.messages
-        if (messages.isEmpty()) {
-            return
-        }
+            val messages = result.messages
+            if (messages.isNotEmpty()) {
+                log.info("Reclaiming {} pending message(s) from stream {}", messages.size, stream)
+                metrics.recordAutoclaimReclaimed(stream, messages.size)
 
-        log.info("Reclaiming {} pending message(s) from stream {}", messages.size, stream)
-        metrics.recordAutoclaimReclaimed(stream, messages.size)
+                messageProcessor.processMessages(
+                    messages = messages,
+                    listeners = listeners,
+                    consumerGroup = consumerGroup,
+                    connection = connection
+                )
+            }
 
-        messageProcessor.processMessages(
-            messages = messages,
-            listeners = listeners,
-            consumerGroup = consumerGroup,
-            connection = connection
-        )
+            startId = result.id ?: "0-0"
+        } while (startId != "0-0")
     }
 }
