@@ -1,0 +1,16 @@
+"$schema": "https://json-schema.org/draft/2020-12/schema"
+type: "object"
+properties:
+  keepAlive:
+    type: "string"
+  mode:
+    type: "string"
+    enum:
+      - "FAST"
+      - "SAFE"
+  timeout:
+    type: "string"
+  timeouts:
+    type: "array"
+    items:
+      type: "string"

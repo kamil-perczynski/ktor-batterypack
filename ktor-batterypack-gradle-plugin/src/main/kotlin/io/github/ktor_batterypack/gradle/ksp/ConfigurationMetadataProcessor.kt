@@ -5,6 +5,7 @@ import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.processing.SymbolProcessorEnvironment
 import com.google.devtools.ksp.processing.SymbolProcessorProvider
 import com.google.devtools.ksp.processing.Resolver
+import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
@@ -36,7 +37,7 @@ class ConfigurationMetadataProcessor(
         val groups = mutableListOf<ConfigGroup>()
         extractProperties(classDecl, resolver, "", className, properties, groups)
 
-        val metadata = SpringConfigMetadata(properties = properties, groups = groups)
+        val metadata = ConfigMetadata(properties = properties, groups = groups)
         val yaml = MetadataWriter.writeYaml(metadata)
 
         val containingFile = classDecl.containingFile
@@ -74,6 +75,14 @@ class ConfigurationMetadataProcessor(
 
             val fullName = if (keyPrefix.isEmpty()) name else "$keyPrefix.$name"
 
+            val enumClassDecl = resolvedType.declaration as? KSClassDeclaration
+            if (enumClassDecl != null && enumClassDecl.classKind == ClassKind.ENUM_CLASS) {
+                properties.add(
+                    ConfigProperty(fullName, mappedType, sourceType, param.description(), enumClassDecl.enumEntryNames())
+                )
+                continue
+            }
+
             val isBuiltIn = qualifiedName != null &&
                 (qualifiedName.startsWith("kotlin.") || qualifiedName.startsWith("java."))
 
@@ -83,7 +92,7 @@ class ConfigurationMetadataProcessor(
             }
 
             val nestedClassDecl = resolvedType.declaration as? KSClassDeclaration
-            if (nestedClassDecl != null && nestedClassDecl.primaryConstructor != null && nestedClassDecl.classKind == com.google.devtools.ksp.symbol.ClassKind.CLASS) {
+            if (nestedClassDecl != null && nestedClassDecl.primaryConstructor != null && nestedClassDecl.classKind == ClassKind.CLASS) {
                 val nestedSourceType = qualifiedName ?: continue
                 groups.add(ConfigGroup(fullName, nestedSourceType, sourceType))
                 extractProperties(
@@ -132,6 +141,13 @@ internal fun resolveTypeWithGenerics(type: KSType): String {
     }
     return "$baseType<${mappedArgs.joinToString(", ")}>"
 }
+
+private fun KSClassDeclaration.enumEntryNames(): List<String> =
+    declarations
+        .filterIsInstance<KSClassDeclaration>()
+        .filter { it.classKind == ClassKind.ENUM_ENTRY }
+        .map { it.simpleName.asString() }
+        .toList()
 
 private fun KSValueParameter.description(): String? {
     val descAnnotation = annotations.firstOrNull {
