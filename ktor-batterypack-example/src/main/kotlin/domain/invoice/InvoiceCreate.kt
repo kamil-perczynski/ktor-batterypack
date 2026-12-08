@@ -143,14 +143,7 @@ data class ReceiverParty(
     override val entityId: String,
     @field:NotBlank
     val name: String,
-    @field:NotBlank
-    val addressLine1: String,
-    @field:NotBlank
-    val addressLine2: String?,
-    @field:NotBlank
-    val postalCode: String,
-    @field:NotBlank
-    val city: String,
+    val address: Address,
 ) : ContractParty {
     override val type = ContractPartyType.RECEIVER
 }
@@ -159,14 +152,7 @@ data class ProducerParty(
     override val entityId: String,
     @field:NotBlank
     val name: String,
-    @field:NotBlank
-    val addressLine1: String,
-    @field:NotBlank
-    val addressLine2: String?,
-    @field:NotBlank
-    val postalCode: String,
-    @field:NotBlank
-    val city: String,
+    val address: Address,
     @field:NotBlank
     val concessionNumber: String,
     val permitValidity: LocalDate,
@@ -177,3 +163,14 @@ data class ProducerParty(
 enum class ContractPartyType {
     SELLER, BUYER, PAYER, RECEIVER, PRODUCER
 }
+
+data class Address(
+    @field:NotBlank
+    val addressLine1: String,
+    @field:NotBlank
+    val addressLine2: String?,
+    @field:NotBlank
+    val postalCode: String,
+    @field:NotBlank
+    val city: String,
+)
